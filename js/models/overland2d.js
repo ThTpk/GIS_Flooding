@@ -1,6 +1,7 @@
 /**
  * overland2d.js
  * แบบจำลอง Simplified 2D Flow Direction (D8), TWI และ Overland Accumulation บนพื้นที่จริง อบต.ตาสิทธิ์
+ * ใช้ข้อมูลความสูง DEM จริง (Copernicus DEM GLO-90, m MSL) จาก data/tasit_dem_elevation.json
  */
 
 import { clamp, computeScsCnRunoff } from './hydrology.js';
@@ -14,15 +15,14 @@ function distPointToSegment(px, py, x1, y1, x2, y2) {
 }
 
 /**
- * สร้างตารางกริดบนขอบเขตพิกัดจริงที่ครอบคลุมทั้ง 9 จุดอ้างอิงของ อบต.ตาสิทธิ์ และอ่างฯ ข้างเคียง
+ * สร้างตารางกริดบนขอบเขตพิกัดจริง โดยอ่านความสูง m MSL จาก tasit_dem_elevation.json
  */
-export function buildSpatialGrid(tasitParams) {
-  const cols = 24;
-  const rows = 20;
+export function buildSpatialGrid(tasitParams, demData = null) {
+  const cols = demData?.cols || 24;
+  const rows = demData?.rows || 20;
   const cellSizeM = 650;
 
-  // ขอบเขตครอบคลุม 9 verified_points (lat: 12.896..13.076, lon: 101.198..101.279)
-  const bounds = {
+  const bounds = demData?.bounds || {
     min_lng: 101.182,
     max_lng: 101.294,
     min_lat: 12.888,
@@ -34,7 +34,6 @@ export function buildSpatialGrid(tasitParams) {
   const verifiedVillages = tasitParams.spatial_reference.verified_points.filter((p) => p.category === 'village');
   const zones = tasitParams.hydrology_and_hydraulics.demo_subcatchments_tasit.zones;
 
-  // ผูกหมู่บ้านเข้ากับ subcatchment zone
   const villageZoneMap = {
     moo1_khlong_kram: zones[0],
     moo2_khao_rakhang: zones[1],
@@ -48,10 +47,10 @@ export function buildSpatialGrid(tasitParams) {
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
+      const idx = r * cols + c;
       const lng = bounds.min_lng + (c + 0.5) * dLng;
       const lat = bounds.max_lat - (r + 0.5) * dLat;
 
-      // ระยะห่างถึงแนวคลองสังเขป (พิกัดใน JSON เป็น [lat, lon])
       let minDistDeg = Infinity;
       for (const canal of canals) {
         for (let k = 0; k < canal.coordinates.length - 1; k++) {
@@ -63,7 +62,6 @@ export function buildSpatialGrid(tasitParams) {
       }
       const distToCanalM = minDistDeg * 111000;
 
-      // หาหมู่บ้านอ้างอิงที่ใกล้ที่สุด (Voronoi / Nearest Village Center)
       let nearestVillage = verifiedVillages[0];
       let minVDist = Infinity;
       for (const v of verifiedVillages) {
@@ -75,14 +73,17 @@ export function buildSpatialGrid(tasitParams) {
       }
       const zone = villageZoneMap[nearestVillage.id] || zones[0];
 
-      // DEM สังเขป: ตอนเหนือและเนินเขาระฆังสูงกว่าทางใต้และแนวคลองปลวกแดงที่ไหลลงอ่างฯ หนองปลาไหล
-      const normY = 1 - r / (rows - 1); // 1 = เหนือ, 0 = ใต้
-      const hillDist = Math.hypot(lng - 101.233, lat - 13.065);
-      const hillBonus = 18 * Math.exp(-(hillDist * hillDist) / 0.0008);
-      const canalCarve = 5.5 * Math.exp(-distToCanalM / 800);
-      const elevationM = 24 + normY * 32 + hillBonus - canalCarve;
+      // ใช้ค่า DEM จริง (m MSL) หากโหลดสำเร็จ มิฉะนั้นใช้ค่าสังเขปสำรอง
+      let elevationM;
+      let isRealDem = false;
+      if (demData?.grid_elevations_msl && demData.grid_elevations_msl.length === cols * rows) {
+        elevationM = Number(demData.grid_elevations_msl[idx]);
+        isRealDem = true;
+      } else {
+        const normY = 1 - r / (rows - 1);
+        elevationM = 44 + normY * 50;
+      }
 
-      // ประเภทการใช้ที่ดินโครงร่างตามโซนหมู่บ้านและแนวคลอง
       let lulcClass = 'agriculture_row';
       let hsg = zone.default_hsg || 'B';
       if (distToCanalM < 250) {
@@ -99,12 +100,15 @@ export function buildSpatialGrid(tasitParams) {
       }
 
       cells.push({
-        index: r * cols + c,
+        index: idx,
         row: r,
         col: c,
         lng,
         lat,
+        dLng,
+        dLat,
         elevationM,
+        isRealDem,
         slopePct: 0.5,
         distToCanalM,
         drainageDensityKmSq: distToCanalM < 600 ? 2.2 : (distToCanalM < 1300 ? 1.5 : 0.8),
@@ -120,12 +124,13 @@ export function buildSpatialGrid(tasitParams) {
         twi: 6.0,
         runoffMm: 0,
         accumulationM3: 0,
-        depthEstM: 0
+        depthEstM: 0,
+        mslFloodDepthM: 0,
+        isFloodedByMsl: false
       });
     }
   }
 
-  // คำนวณ Slope, D8 Flow Direction และ Topographic Wetness Index (TWI = ln(As / tan(beta)))
   const neighbors = [
     [-1, -1], [0, -1], [1, -1],
     [-1,  0],          [1,  0],
@@ -159,7 +164,6 @@ export function buildSpatialGrid(tasitParams) {
     }
   }
 
-  // Topological sort (สูงลงต่ำ) เพื่อนับพื้นที่สะสม (Upstream Count) สำหรับคำนวณ TWI
   const sortedDesc = cells.map((c) => c.index).sort((a, b) => cells[b].elevationM - cells[a].elevationM);
   for (const idx of sortedDesc) {
     const cell = cells[idx];
@@ -173,7 +177,16 @@ export function buildSpatialGrid(tasitParams) {
     cell.twi = Math.log(specificAreaAs / tanBeta);
   }
 
-  return { cols, rows, cellSizeM, bounds, cells, sortedDesc };
+  return {
+    cols,
+    rows,
+    cellSizeM,
+    bounds,
+    minMsl: demData?.min_msl ?? Math.min(...cells.map((c) => c.elevationM)),
+    maxMsl: demData?.max_msl ?? Math.max(...cells.map((c) => c.elevationM)),
+    cells,
+    sortedDesc
+  };
 }
 
 /**

@@ -9,7 +9,10 @@
 
 ## 1. ขอบเขตระบบและแบบจำลองทางคณิตศาสตร์ (Mathematical Models & Inline Sources)
 
-- **แผนที่ GIS เชิงโต้ตอบ (`js/ui/gisMap.js`):**
+- **แผนที่ GIS จริงพื้นที่ อบต.ตาสิทธิ์ (`js/ui/gisMap.js` & Leaflet):**
+  - แสดงแผนที่จริงของ ต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง ผ่าน **OpenStreetMap / Esri World Imagery (ดาวเทียม) / OpenTopoMap**
+  - **Layer ความสูงพื้นที่จากระดับน้ำทะเลปานกลาง (DEM m MSL, เปิด-ปิดได้):** ใช้ข้อมูลความสูงจริง **Copernicus DEM GLO-90** (`data/tasit_dem_elevation.json`, ช่วง 23–179 ม.รทก.) พร้อมระบุแหล่งอ้างอิงและข้อจำกัดความละเอียด (~90 ม. ไม่ใช่ LiDAR/GNSS RTK)
+  - **ตัวประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (`js/models/inundationMsl.js`):** ปรับระดับน้ำ $H_{flood}$ (40–120 ม.รทก.) เพื่อประเมินทันทีว่าจุดใด/หมู่บ้านใด (ม.1–ม.4) จะถูกน้ำท่วมและความลึกเท่าใด (เช่น ม.1 บ้านคลองกรำ 64 ม.รทก., ม.4 บ้านเนินสำราญ 71 ม.รทก., สำนักงาน อบต.ตาสิทธิ์ 77 ม.รทก., ทต.จอมพลเจ้าพระยา 79 ม.รทก., ม.3 บ้านหนองค้างคาว 82 ม.รทก., ม.2 บ้านเขาระฆัง 85 ม.รทก., สำนักสงฆ์ภูระฆัง 111 ม.รทก.)
   - แสดงพิกัดอ้างอิงจริง **9 จุด (EPSG:4326)** พร้อมแสดงฟิลด์ `source` ใน Feature Inspector และตารางอ้างอิง:
     - สำนักงาน อบต.ตาสิทธิ์ (`yellowpages.co.th / GPS ท้องถิ่น`)
     - ม.1 บ้านคลองกรำ (`watthaifinder.com / แผนที่ GPS`)
@@ -53,10 +56,11 @@
 │   └── styles.css              # สไตล์หน้าเว็บ
 ├── data/
 │   ├── tasit_parameters.json   # พารามิเตอร์จริง+สาธิตของ อบต.ตาสิทธิ์
+│   ├── tasit_dem_elevation.json # ความสูงพื้นที่จริง (Copernicus DEM GLO-90, m MSL)
 │   └── action_checklists.json  # เช็กลิสต์บริหารจัดการน้ำท่วม 3 ระยะ
 ├── js/
 │   ├── main.js
-│   ├── models/                 # hydrology.js, overland2d.js, ahpRisk.js
+│   ├── models/                 # hydrology.js, overland2d.js, ahpRisk.js, inundationMsl.js
 │   └── ui/                     # gisMap.js, simulationPanel.js, actionCenter.js
 └── research/                   # เอกสารงานวิจัยและกรอบแนวทางจาก Agent 1
     ├── 01_flood_management_framework.md

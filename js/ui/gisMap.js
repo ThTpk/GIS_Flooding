@@ -1,509 +1,379 @@
 /**
  * gisMap.js
- * Interactive Canvas GIS Map Engine สำหรับ อบต.ตาสิทธิ์ (Phase 2 — พิกัดจริง 9 จุด + แนวคลองสังเขป + FSI 5 ระดับ)
+ * แผนที่ GIS จริงของพื้นที่ อบต.ตาสิทธิ์ ด้วย Leaflet (OSM / Esri Satellite / OpenTopoMap)
+ * รองรับการเปิด-ปิด Layer: ความสูงพื้นที่ (m MSL), พื้นที่น้ำท่วมตามระดับ ม.รทก., AHP FSI 5 ระดับ, จุดอ้างอิงจริง 9 จุด, อ่างเก็บน้ำ, คลอง/ทล.3138/D8, LULC, TWI
  */
 
 export class TasitGisMap {
-  constructor(canvasEl, inspectorEl, coordsReadoutEl, tasitParams, grid) {
-    this.canvas = canvasEl;
-    this.ctx = canvasEl.getContext('2d');
+  constructor(mapContainerEl, inspectorEl, coordsReadoutEl, tasitParams, demData, grid) {
+    this.container = mapContainerEl;
     this.inspectorEl = inspectorEl;
     this.coordsReadoutEl = coordsReadoutEl;
     this.tasitParams = tasitParams;
+    this.demData = demData;
     this.grid = grid;
 
-    this.zoom = 1;
-    this.panX = 0;
-    this.panY = 0;
-    this.isDragging = false;
-    this.dragMoved = false;
-    this.lastMouse = { x: 0, y: 0 };
-
     this.layers = {
-      flood_risk_heatmap: true,
+      dem_elevation_msl: true,
+      inundation_msl: true,
+      flood_risk_heatmap: false,
       verified_points: true,
-      canal_flow: true,
       reservoir_ref: true,
-      dem_slope: false,
+      canal_flow: true,
       land_use: false,
       twi_layer: false
     };
 
     this.simState = null;
-    this.selectedFeature = null;
-    this.animPhase = 0;
-    this.rafId = null;
+    this.mslAssessment = null;
+    this.map = null;
+    this.basemaps = {};
+    this.activeBasemapKey = 'osm';
+    this.overlayGroups = {};
 
-    this._bindEvents();
-    this._startAnimation();
+    this._initLeaflet();
   }
 
-  setData(grid, simState) {
-    this.grid = grid;
-    this.simState = simState;
-    this.render();
+  _initLeaflet() {
+    if (typeof window.L === 'undefined') {
+      this.container.innerHTML = '<div style="padding:20px;color:#b91c1c;">ไม่สามารถโหลด Leaflet Map ได้ (อาจไม่มีอินเทอร์เน็ต)</div>';
+      return;
+    }
+    const L = window.L;
+    const center = this.tasitParams.spatial_reference.map_center;
+
+    this.map = L.map(this.container, {
+      center: [center.lat, center.lon],
+      zoom: 12,
+      zoomControl: false
+    });
+
+    this.basemaps = {
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }),
+      satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        attribution: 'Tiles &copy; Esri'
+      }),
+      topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        maxZoom: 17,
+        attribution: '&copy; OpenTopoMap (CC-BY-SA)'
+      })
+    };
+    this.basemaps.osm.addTo(this.map);
+
+    L.control.scale({ metric: true, imperial: false }).addTo(this.map);
+
+    // สร้าง LayerGroup สำหรับแต่ละชั้นข้อมูลที่เปิด-ปิดได้
+    for (const key of Object.keys(this.layers)) {
+      this.overlayGroups[key] = L.layerGroup();
+      if (this.layers[key]) {
+        this.overlayGroups[key].addTo(this.map);
+      }
+    }
+
+    this.map.on('mousemove', (e) => {
+      if (this.coordsReadoutEl) {
+        const elev = this._lookupElevationAt(e.latlng.lat, e.latlng.lng);
+        const elevText = elev !== null ? ` | ความสูง ~${elev.toFixed(0)} ม.รทก.` : '';
+        this.coordsReadoutEl.textContent = `EPSG:4326 | ${e.latlng.lat.toFixed(5)}°N, ${e.latlng.lng.toFixed(5)}°E${elevText}`;
+      }
+    });
+
+    this.map.on('click', (e) => {
+      this._inspectCoordinate(e.latlng.lat, e.latlng.lng);
+    });
+  }
+
+  _lookupElevationAt(lat, lng) {
+    if (!this.grid) return null;
+    const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
+    const col = Math.floor(((lng - min_lng) / (max_lng - min_lng)) * this.grid.cols);
+    const row = Math.floor(((max_lat - lat) / (max_lat - min_lat)) * this.grid.rows);
+    if (col >= 0 && col < this.grid.cols && row >= 0 && row < this.grid.rows) {
+      return this.grid.cells[row * this.grid.cols + col].elevationM;
+    }
+    return null;
+  }
+
+  setBasemap(key) {
+    if (!this.map || !this.basemaps[key] || key === this.activeBasemapKey) return;
+    if (this.basemaps[this.activeBasemapKey]) {
+      this.map.removeLayer(this.basemaps[this.activeBasemapKey]);
+    }
+    this.basemaps[key].addTo(this.map);
+    this.activeBasemapKey = key;
   }
 
   setLayerVisible(layerId, visible) {
     this.layers[layerId] = visible;
-    this.render();
+    if (!this.map || !this.overlayGroups[layerId]) return;
+    if (visible) {
+      this.overlayGroups[layerId].addTo(this.map);
+    } else {
+      this.map.removeLayer(this.overlayGroups[layerId]);
+    }
   }
 
-  zoomBy(factor) {
-    this.zoom = Math.min(4.5, Math.max(0.75, this.zoom * factor));
-    this.render();
+  zoomBy(delta) {
+    if (!this.map) return;
+    if (delta > 1) this.map.zoomIn();
+    else this.map.zoomOut();
   }
 
   resetView() {
-    this.zoom = 1;
-    this.panX = 0;
-    this.panY = 0;
+    if (!this.map) return;
+    const center = this.tasitParams.spatial_reference.map_center;
+    this.map.setView([center.lat, center.lon], 12);
+  }
+
+  setData(grid, simState, mslAssessment) {
+    this.grid = grid;
+    this.simState = simState;
+    this.mslAssessment = mslAssessment;
     this.render();
   }
 
-  _getViewportTransform() {
-    const rect = this.canvas.getBoundingClientRect();
-    const w = rect.width || 720;
-    const h = rect.height || 520;
-    const pad = 34;
-    const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
-    const dataW = max_lng - min_lng;
-    const dataH = max_lat - min_lat;
-
-    const baseScale = Math.min((w - pad * 2) / dataW, (h - pad * 2) / dataH);
-    const scale = baseScale * this.zoom;
-    const contentW = dataW * scale;
-    const contentH = dataH * scale;
-    const offsetX = (w - contentW) / 2 + this.panX;
-    const offsetY = (h - contentH) / 2 + this.panY;
-
-    return {
-      w,
-      h,
-      scale,
-      toPixel: (lng, lat) => [
-        offsetX + (lng - min_lng) * scale,
-        offsetY + (max_lat - lat) * scale
-      ],
-      toGeo: (px, py) => [
-        min_lng + (px - offsetX) / scale,
-        max_lat - (py - offsetY) / scale
-      ]
-    };
+  _elevationColor(elevM) {
+    // Hypsometric color ramp (23 - 179 m MSL)
+    if (elevM < 45) return '#0ea5e9';
+    if (elevM < 60) return '#22c55e';
+    if (elevM < 75) return '#84cc16';
+    if (elevM < 90) return '#eab308';
+    if (elevM < 110) return '#f97316';
+    return '#b91c1c';
   }
 
-  _bindEvents() {
-    this.canvas.addEventListener('mousedown', (e) => {
-      this.isDragging = true;
-      this.dragMoved = false;
-      this.lastMouse = { x: e.clientX, y: e.clientY };
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      if (e.target === this.canvas) {
-        const tf = this._getViewportTransform();
-        const [lng, lat] = tf.toGeo(e.clientX - rect.left, e.clientY - rect.top);
-        if (this.coordsReadoutEl) {
-          this.coordsReadoutEl.textContent = `EPSG:4326 | ${lat.toFixed(5)}°N, ${lng.toFixed(5)}°E`;
-        }
-      }
-      if (!this.isDragging) return;
-      const dx = e.clientX - this.lastMouse.x;
-      const dy = e.clientY - this.lastMouse.y;
-      if (Math.hypot(dx, dy) > 3) this.dragMoved = true;
-      this.panX += dx;
-      this.panY += dy;
-      this.lastMouse = { x: e.clientX, y: e.clientY };
-      this.render();
-    });
-
-    window.addEventListener('mouseup', (e) => {
-      if (this.isDragging && !this.dragMoved && e.target === this.canvas) {
-        const rect = this.canvas.getBoundingClientRect();
-        this._handleClick(e.clientX - rect.left, e.clientY - rect.top);
-      }
-      this.isDragging = false;
-    });
-
-    this.canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      this.zoomBy(e.deltaY < 0 ? 1.12 : 0.89);
-    }, { passive: false });
-
-    window.addEventListener('resize', () => this.render());
+  _inundationDepthColor(depthM) {
+    if (depthM <= 0) return 'transparent';
+    if (depthM < 1.5) return '#38bdf8';
+    if (depthM < 5.0) return '#0284c7';
+    if (depthM < 12.0) return '#1d4ed8';
+    return '#312e81';
   }
 
-  _handleClick(px, py) {
-    const tf = this._getViewportTransform();
-    const [lng, lat] = tf.toGeo(px, py);
-
-    // 1. ตรวจสอบ 9 จุดอ้างอิงจริง (verified_points)
-    for (const pt of this.tasitParams.spatial_reference.verified_points) {
-      if (pt.category === 'reservoir' && !this.layers.reservoir_ref) continue;
-      if (pt.category !== 'reservoir' && !this.layers.verified_points) continue;
-      const [vx, vy] = tf.toPixel(pt.lon, pt.lat);
-      if (Math.hypot(px - vx, py - vy) <= 16) {
-        this.selectedFeature = { kind: 'verified_point', data: pt };
-        this._renderInspector();
-        this.render();
-        return;
-      }
-    }
-
-    // 1.5 ตรวจสอบเส้นสังเขปคลอง/ทางหลวง (Demo / Schematic Geometry)
-    if (this.layers.canal_flow) {
-      const polylines = this.tasitParams.spatial_reference.demo_schematic_polylines;
-      const lines = [
-        ...polylines.highways.map((h) => ({ ...h, lineKind: 'ทางหลวง (แนวสังเขป)' })),
-        ...polylines.canals.map((c) => ({ ...c, lineKind: 'คลองระบายน้ำ (แนวสังเขป)' }))
-      ];
-      for (const line of lines) {
-        for (let k = 0; k < line.coordinates.length - 1; k++) {
-          const [lat1, lon1] = line.coordinates[k];
-          const [lat2, lon2] = line.coordinates[k + 1];
-          const [x1, y1] = tf.toPixel(lon1, lat1);
-          const [x2, y2] = tf.toPixel(lon2, lat2);
-          const dx = x2 - x1;
-          const dy = y2 - y1;
-          const len2 = dx * dx + dy * dy || 1;
-          const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
-          if (Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)) <= 8) {
-            this.selectedFeature = { kind: 'schematic_line', data: line, warning: polylines.warning_th };
-            this._renderInspector();
-            this.render();
-            return;
-          }
-        }
-      }
-    }
-
-    // 2. ตรวจสอบเซลล์กริด
+  _inspectCoordinate(lat, lng) {
+    if (!this.grid) return;
     const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
     const col = Math.floor(((lng - min_lng) / (max_lng - min_lng)) * this.grid.cols);
     const row = Math.floor(((max_lat - lat) / (max_lat - min_lat)) * this.grid.rows);
     if (col >= 0 && col < this.grid.cols && row >= 0 && row < this.grid.rows) {
       const cell = this.grid.cells[row * this.grid.cols + col];
       const village = this.simState?.ahp?.villageSummaries?.find((v) => v.id === cell.villageId) || null;
-      this.selectedFeature = { kind: 'cell', data: cell, village };
-      this._renderInspector();
-      this.render();
+      const lulcItem = this.tasitParams.hydrology_and_hydraulics.scs_cn_table_tr55.classes.find((c) => c.id === cell.lulcClass);
+      const floodLevel = this.mslAssessment?.floodLevelMsl ?? 0;
+      const mslStatus = cell.isFloodedByMsl
+        ? `<strong style="color:#1d4ed8">ท่วมลึก ${cell.mslFloodDepthM.toFixed(1)} ม.</strong> (ที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.)`
+        : `<strong style="color:#16a34a">พ้นน้ำ +${(cell.elevationM - floodLevel).toFixed(1)} ม.</strong>`;
+
+      this.inspectorEl.innerHTML = `
+        <div class="inspector-title">จุดบนแผนที่ (${cell.lat.toFixed(4)}°N, ${cell.lng.toFixed(4)}°E) — ${village ? village.name : 'พื้นที่ลุ่มน้ำ'} <span class="badge-verified">DEM จริง m MSL</span></div>
+        <div class="inspector-meta">
+          <span>ความสูงพื้นที่: <strong>${cell.elevationM.toFixed(1)} ม.รทก. (m MSL)</strong></span>
+          <span>สถานะน้ำท่วม ม.รทก.: ${mslStatus}</span>
+          <span>FSI (AHP): <strong style="color:${cell.fsiClass?.color}">${cell.fsiScore?.toFixed(2)} (${cell.fsiClass?.label_th})</strong></span>
+          <span>ความลาดชัน: <strong>${cell.slopePct.toFixed(2)}%</strong></span>
+          <span>TWI: <strong>${cell.twi.toFixed(2)}</strong></span>
+          <span>LULC (สาธิต): <strong>${lulcItem?.name_th || cell.lulcClass}</strong></span>
+        </div>
+        <p class="inspector-note"><strong>แหล่งอ้างอิง DEM:</strong> ${this.demData?._meta?.source || 'Copernicus DEM GLO-90'} (${this.demData?._meta?.resolution_note || ''})</p>
+      `;
     }
   }
 
-  _renderInspector() {
-    if (!this.inspectorEl || !this.selectedFeature) return;
+  _inspectVerifiedPoint(pt) {
+    const vSummary = this.simState?.ahp?.villageSummaries?.find((v) => v.id === pt.id);
+    const mslItem = this.mslAssessment?.verifiedAssessment?.find((a) => a.id === pt.id);
+    const floodLevel = this.mslAssessment?.floodLevelMsl ?? 0;
 
-    if (this.selectedFeature.kind === 'schematic_line') {
-      const { data: line, warning } = this.selectedFeature;
-      this.inspectorEl.innerHTML = `
-        <div class="inspector-title">${line.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
-        <div class="inspector-meta">
-          <span>ประเภท: <strong>${line.lineKind}</strong></span>
-          <span>แหล่งที่มา: <strong>แนวสังเขปสาธิต (Agent 1) — ${line.role || 'โครงข่ายคลองจำลอง'}</strong></span>
-        </div>
-        <p class="inspector-note">${warning}</p>
+    let extraHtml = '';
+    if (mslItem) {
+      extraHtml += `<span>ความสูงพื้นดิน: <strong>${mslItem.groundMsl.toFixed(1)} ม.รทก. (m MSL)</strong></span>`;
+      extraHtml += mslItem.isFlooded
+        ? `<span>ที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.: <strong style="color:#dc2626">ท่วมลึก ${mslItem.depthM.toFixed(1)} ม.</strong></span>`
+        : `<span>ที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.: <strong style="color:#16a34a">ปลอดภัย (+${mslItem.clearanceM.toFixed(1)} ม.)</strong></span>`;
+    }
+    if (pt.category === 'reservoir') {
+      extraHtml += `
+        <span>ความจุปกติ/สูงสุด: <strong>${pt.normal_storage_mcm} / ${pt.max_storage_mcm} ล้าน ลบ.ม.</strong></span>
+        <span>รับน้ำ: <strong>${pt.catchment_area_sqkm} ตร.กม.</strong></span>
+        ${pt.spillway_capacity_cms ? `<span>Spillway: <strong>${pt.spillway_capacity_cms} ลบ.ม./วิ</strong></span>` : ''}
       `;
-      return;
+    } else if (vSummary) {
+      extraHtml += `<span>FSI (AHP): <strong style="color:${vSummary.fsiClass.color}">${vSummary.fsiScore.toFixed(2)} (${vSummary.fsiClass.label_th})</strong></span>`;
     }
 
-    if (this.selectedFeature.kind === 'verified_point') {
-      const pt = this.selectedFeature.data;
-      const vSummary = this.simState?.ahp?.villageSummaries?.find((v) => v.id === pt.id);
-      let extraHtml = '';
-      if (pt.category === 'reservoir') {
-        extraHtml = `
-          <span>ความจุปกติ/สูงสุด: <strong>${pt.normal_storage_mcm} / ${pt.max_storage_mcm} ล้าน ลบ.ม.</strong></span>
-          <span>พื้นที่รับน้ำ: <strong>${pt.catchment_area_sqkm} ตร.กม.</strong></span>
-          ${pt.spillway_capacity_cms ? `<span>Spillway: <strong>${pt.spillway_capacity_cms} ลบ.ม./วิ</strong></span>` : ''}
-        `;
-      } else if (vSummary) {
-        extraHtml = `
-          <span>ดัชนี AHP (FSI): <strong style="color:${vSummary.fsiClass.color}">${vSummary.fsiScore.toFixed(2)} (${vSummary.fsiClass.label_th})</strong></span>
-          <span>Qp / Cap (โซนสาธิต): <strong>${vSummary.zoneHydro.peakQpCms.toFixed(1)} / ${vSummary.zoneHydro.channel.totalCapCms.toFixed(1)} m³/s</strong></span>
-        `;
-      }
-
-      this.inspectorEl.innerHTML = `
-        <div class="inspector-title">${pt.name_th} <span class="badge-verified">พิกัดจริง (Verified)</span></div>
-        <div class="inspector-meta">
-          <span>พิกัด: <strong>${pt.lat.toFixed(5)}°N, ${pt.lon.toFixed(5)}°E</strong></span>
-          ${extraHtml}
-        </div>
-        <p class="inspector-note">${pt.address || pt.notes || ''} | <strong>แหล่งอ้างอิง:</strong> ${pt.source}</p>
-      `;
-      return;
-    }
-
-    const { data: cell, village } = this.selectedFeature;
-    const lulcItem = this.tasitParams.hydrology_and_hydraulics.scs_cn_table_tr55.classes.find((c) => c.id === cell.lulcClass);
     this.inspectorEl.innerHTML = `
-      <div class="inspector-title">กริดวิเคราะห์ (${cell.lat.toFixed(4)}°N, ${cell.lng.toFixed(4)}°E) — ${village ? village.name : 'พื้นที่ลุ่มน้ำ'} <span class="badge-demo">Demo / Schematic Grid</span></div>
+      <div class="inspector-title">${pt.name_th} <span class="badge-verified">พิกัดจริง (Verified)</span></div>
       <div class="inspector-meta">
-        <span>FSI (AHP): <strong style="color:${cell.fsiClass?.color}">${cell.fsiScore?.toFixed(2)} (${cell.fsiClass?.label_th})</strong></span>
-        <span>ความลาดชัน: <strong>${cell.slopePct.toFixed(2)}%</strong></span>
-        <span>TWI: <strong>${cell.twi.toFixed(2)}</strong></span>
-        <span>การใช้ที่ดิน: <strong>${lulcItem?.name_th || cell.lulcClass}</strong></span>
-        <span>น้ำท่า SCS-CN: <strong>${cell.runoffMm.toFixed(1)} มม.</strong></span>
-        <span>ลึกสะสมจำลอง: <strong>${(cell.depthEstM * 100).toFixed(0)} ซม.</strong></span>
+        <span>พิกัด: <strong>${pt.lat.toFixed(5)}°N, ${pt.lon.toFixed(5)}°E</strong></span>
+        ${extraHtml}
       </div>
-      <p class="inspector-note"><strong>แหล่งอ้างอิงสมการ:</strong> AHP 7 ปัจจัย CR=0.01136 (Saaty 1980; Kazakis et al. 2015; Vojtek &amp; Vojteková 2019), SCS-CN (USDA TR-55 1986), DEM/ขอบเขตกริดเป็นโครงสร้างสาธิตจนกว่าจะสำรวจ GNSS/RTK</p>
+      <p class="inspector-note">${pt.address || pt.notes || ''} | <strong>แหล่งอ้างอิง:</strong> ${pt.source} &amp; Copernicus DEM (m MSL)</p>
     `;
   }
 
-  _startAnimation() {
-    const tick = () => {
-      if (this.layers.canal_flow) {
-        const speedFactor = this.simState ? Math.max(0.5, this.simState.basin.avgVelocityMs) : 1.0;
-        this.animPhase = (this.animPhase + 0.014 * speedFactor) % 1;
-        this.render();
-      }
-      this.rafId = requestAnimationFrame(tick);
-    };
-    this.rafId = requestAnimationFrame(tick);
-  }
-
-  _hexToRgba(hex, alpha) {
-    const clean = hex.replace('#', '');
-    const r = parseInt(clean.slice(0, 2), 16);
-    const g = parseInt(clean.slice(2, 4), 16);
-    const b = parseInt(clean.slice(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-
   render() {
-    const dpr = window.devicePixelRatio || 1;
-    const rect = this.canvas.getBoundingClientRect();
-    const width = Math.max(300, Math.floor(rect.width));
-    const height = Math.max(260, Math.floor(rect.height));
-    if (this.canvas.width !== width * dpr || this.canvas.height !== height * dpr) {
-      this.canvas.width = width * dpr;
-      this.canvas.height = height * dpr;
-    }
+    if (!this.map || typeof window.L === 'undefined' || !this.grid) return;
+    const L = window.L;
 
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(0, 0, width, height);
+    Object.values(this.overlayGroups).forEach((g) => g.clearLayers());
 
-    const tf = this._getViewportTransform();
-    const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
-    const dLng = (max_lng - min_lng) / this.grid.cols;
-    const dLat = (max_lat - min_lat) / this.grid.rows;
-
-    // 1. ชั้นกริด (DEM / LULC / TWI / Flood Risk Heatmap)
     const lulcColors = {
-      industrial: 'rgba(100, 116, 139, 0.52)',
-      residential_dense: 'rgba(244, 114, 182, 0.45)',
-      residential_medium: 'rgba(251, 146, 60, 0.42)',
-      agriculture_row: 'rgba(163, 230, 53, 0.38)',
-      forest_good: 'rgba(21, 128, 61, 0.48)'
+      industrial: '#64748b',
+      residential_dense: '#f472b6',
+      residential_medium: '#fb923c',
+      agriculture_row: '#a3e635',
+      forest_good: '#15803d'
     };
 
+    // 1. วาดกริดลงแต่ละ LayerGroup ที่เปิดได้
     for (const cell of this.grid.cells) {
-      const cellMinLng = min_lng + cell.col * dLng;
-      const cellMaxLat = max_lat - cell.row * dLat;
-      const [x1, y1] = tf.toPixel(cellMinLng, cellMaxLat);
-      const [x2, y2] = tf.toPixel(cellMinLng + dLng, cellMaxLat - dLat);
-      const cw = x2 - x1 + 0.6;
-      const ch = y2 - y1 + 0.6;
+      const cellBounds = [
+        [cell.lat - cell.dLat / 2, cell.lng - cell.dLng / 2],
+        [cell.lat + cell.dLat / 2, cell.lng + cell.dLng / 2]
+      ];
 
-      if (this.layers.dem_slope) {
-        const t = Math.min(1, Math.max(0, (cell.elevationM - 22) / 50));
-        ctx.fillStyle = `rgba(${Math.round(34 + t * 180)}, ${Math.round(135 + t * 70)}, ${Math.round(85 - t * 25)}, 0.45)`;
-        ctx.fillRect(x1, y1, cw, ch);
+      // Layer: ความสูงพื้นที่จากระดับน้ำทะเลปานกลาง (m MSL)
+      L.rectangle(cellBounds, {
+        stroke: true,
+        color: '#475569',
+        weight: 0.3,
+        opacity: 0.25,
+        fillColor: this._elevationColor(cell.elevationM),
+        fillOpacity: 0.42
+      })
+        .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
+        .bindTooltip(`ความสูง: ${cell.elevationM.toFixed(0)} ม.รทก.`, { sticky: true })
+        .addTo(this.overlayGroups.dem_elevation_msl);
+
+      // Layer: พื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (Flood Inundation @ H m MSL)
+      if (cell.isFloodedByMsl) {
+        L.rectangle(cellBounds, {
+          stroke: true,
+          color: '#1e3a8a',
+          weight: 0.6,
+          opacity: 0.55,
+          fillColor: this._inundationDepthColor(cell.mslFloodDepthM),
+          fillOpacity: 0.58
+        })
+          .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
+          .bindTooltip(`ท่วมลึก ~${cell.mslFloodDepthM.toFixed(1)} ม. (พื้นดิน ${cell.elevationM.toFixed(0)} ม.รทก.)`, { sticky: true })
+          .addTo(this.overlayGroups.inundation_msl);
       }
 
-      if (this.layers.land_use) {
-        ctx.fillStyle = lulcColors[cell.lulcClass] || 'rgba(203, 213, 225, 0.35)';
-        ctx.fillRect(x1, y1, cw, ch);
+      // Layer: แผนที่ความเสี่ยง AHP FSI 5 ระดับ
+      if (cell.fsiClass) {
+        L.rectangle(cellBounds, {
+          stroke: false,
+          fillColor: cell.fsiClass.color,
+          fillOpacity: 0.46
+        })
+          .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
+          .addTo(this.overlayGroups.flood_risk_heatmap);
       }
 
-      if (this.layers.twi_layer) {
-        const t = Math.min(1, Math.max(0, (cell.twi - 4) / 10));
-        ctx.fillStyle = `rgba(14, 165, 233, ${0.12 + t * 0.55})`;
-        ctx.fillRect(x1, y1, cw, ch);
-      }
+      // Layer: การใช้ที่ดิน LULC (สาธิต)
+      L.rectangle(cellBounds, {
+        stroke: false,
+        fillColor: lulcColors[cell.lulcClass] || '#cbd5e1',
+        fillOpacity: 0.40
+      })
+        .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
+        .addTo(this.overlayGroups.land_use);
 
-      if (this.layers.flood_risk_heatmap && cell.fsiClass) {
-        ctx.fillStyle = this._hexToRgba(cell.fsiClass.color, 0.48);
-        ctx.fillRect(x1, y1, cw, ch);
-      }
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-      ctx.lineWidth = 0.5;
-      ctx.strokeRect(x1, y1, cw, ch);
+      // Layer: ดัชนี TWI
+      const twiNorm = Math.min(1, Math.max(0, (cell.twi - 4) / 10));
+      L.rectangle(cellBounds, {
+        stroke: false,
+        fillColor: '#0284c7',
+        fillOpacity: 0.1 + twiNorm * 0.55
+      })
+        .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
+        .addTo(this.overlayGroups.twi_layer);
     }
 
-    // 2. โครงข่ายคลอง (สังเขป) ทล.3138 และ D8 Flow Vectors
-    if (this.layers.canal_flow) {
-      // D8 Flow Vectors
-      ctx.strokeStyle = 'rgba(14, 116, 144, 0.52)';
-      ctx.fillStyle = 'rgba(14, 116, 144, 0.62)';
-      ctx.lineWidth = 1;
-      for (const cell of this.grid.cells) {
-        if (cell.row % 2 !== 0 || cell.col % 2 !== 0) continue;
-        const [vx, vy] = cell.flowVec;
-        if (vx === 0 && vy === 0) continue;
-        const [px, py] = tf.toPixel(cell.lng, cell.lat);
-        const ex = px + vx * 9;
-        const ey = py + vy * 9;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(ex, ey);
-        ctx.stroke();
-        const ang = Math.atan2(vy, vx);
-        ctx.beginPath();
-        ctx.moveTo(ex, ey);
-        ctx.lineTo(ex - 3.5 * Math.cos(ang - 0.55), ey - 3.5 * Math.sin(ang - 0.55));
-        ctx.lineTo(ex - 3.5 * Math.cos(ang + 0.55), ey - 3.5 * Math.sin(ang + 0.55));
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      const polylines = this.tasitParams.spatial_reference.demo_schematic_polylines;
-      // ทางหลวง 3138
-      for (const hwy of polylines.highways) {
-        ctx.beginPath();
-        hwy.coordinates.forEach(([lat, lon], idx) => {
-          const [px, py] = tf.toPixel(lon, lat);
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.strokeStyle = '#57534e';
-        ctx.lineWidth = 3.2;
-        ctx.setLineDash([7, 4]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        const mid = hwy.coordinates[2];
-        const [mx, my] = tf.toPixel(mid[1], mid[0]);
-        ctx.font = '600 10.5px "Segoe UI", Tahoma, sans-serif';
-        ctx.fillStyle = '#44403c';
-        ctx.fillText('ทล.3138 (สังเขป)', mx + 8, my + 12);
-      }
-
-      // คลองปลวกแดง & คลองกรำ
-      for (const canal of polylines.canals) {
-        ctx.beginPath();
-        canal.coordinates.forEach(([lat, lon], idx) => {
-          const [px, py] = tf.toPixel(lon, lat);
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.strokeStyle = canal.id.includes('pluak') ? '#0284c7' : '#38bdf8';
-        ctx.lineWidth = canal.id.includes('pluak') ? 4.2 : 3.0;
-        ctx.stroke();
-
-        // ลูกศรเคลื่อนที่ตามแนวคลอง
-        for (let k = 0; k < canal.coordinates.length - 1; k++) {
-          const [lat1, lon1] = canal.coordinates[k];
-          const [lat2, lon2] = canal.coordinates[k + 1];
-          const [x1, y1] = tf.toPixel(lon1, lat1);
-          const [x2, y2] = tf.toPixel(lon2, lat2);
-          const ax = x1 + (x2 - x1) * this.animPhase;
-          const ay = y1 + (y2 - y1) * this.animPhase;
-          const ang = Math.atan2(y2 - y1, x2 - x1);
-          ctx.fillStyle = '#0c4a6e';
-          ctx.beginPath();
-          ctx.moveTo(ax + 5 * Math.cos(ang), ay + 5 * Math.sin(ang));
-          ctx.lineTo(ax - 5 * Math.cos(ang - 0.6), ay - 5 * Math.sin(ang - 0.6));
-          ctx.lineTo(ax - 5 * Math.cos(ang + 0.6), ay - 5 * Math.sin(ang + 0.6));
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
+    // 2. Layer: แนวคลองสังเขป, ทล.3138 และทิศทางไหล D8
+    const polylines = this.tasitParams.spatial_reference.demo_schematic_polylines;
+    for (const hwy of polylines.highways) {
+      L.polyline(hwy.coordinates, { color: '#44403c', weight: 4, dashArray: '8, 5' })
+        .on('click', () => {
+          this.inspectorEl.innerHTML = `
+            <div class="inspector-title">${hwy.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
+            <div class="inspector-meta"><span>บทบาท: <strong>${hwy.role}</strong></span></div>
+            <p class="inspector-note">${polylines.warning_th}</p>
+          `;
+        })
+        .addTo(this.overlayGroups.canal_flow);
     }
 
-    // 3. 9 จุดอ้างอิงจริง (verified_points)
+    for (const canal of polylines.canals) {
+      L.polyline(canal.coordinates, {
+        color: canal.id.includes('pluak') ? '#0284c7' : '#38bdf8',
+        weight: canal.id.includes('pluak') ? 4.5 : 3.2
+      })
+        .on('click', () => {
+          this.inspectorEl.innerHTML = `
+            <div class="inspector-title">${canal.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
+            <p class="inspector-note">${polylines.warning_th}</p>
+          `;
+        })
+        .addTo(this.overlayGroups.canal_flow);
+    }
+
+    // ลูกศรทิศทางการไหล D8 บนกริด
+    for (const cell of this.grid.cells) {
+      if (cell.row % 2 !== 0 || cell.col % 2 !== 0) continue;
+      const [vx, vy] = cell.flowVec;
+      if (vx === 0 && vy === 0) continue;
+      const endLat = cell.lat - vy * 0.0038;
+      const endLng = cell.lng + vx * 0.0038;
+      L.polyline([[cell.lat, cell.lng], [endLat, endLng]], {
+        color: '#0e7490',
+        weight: 1.4,
+        opacity: 0.72
+      }).addTo(this.overlayGroups.canal_flow);
+    }
+
+    // 3. Layer: จุดอ้างอิงจริง 9 จุด (verified_points) & อ่างเก็บน้ำ
     for (const pt of this.tasitParams.spatial_reference.verified_points) {
-      if (pt.category === 'reservoir' && !this.layers.reservoir_ref) continue;
-      if (pt.category !== 'reservoir' && !this.layers.verified_points) continue;
+      const mslItem = this.mslAssessment?.verifiedAssessment?.find((a) => a.id === pt.id);
+      const isFlooded = mslItem?.isFlooded;
+      const targetGroup = pt.category === 'reservoir'
+        ? this.overlayGroups.reservoir_ref
+        : this.overlayGroups.verified_points;
 
-      const [px, py] = tf.toPixel(pt.lon, pt.lat);
-      const isSelected = this.selectedFeature?.kind === 'verified_point' && this.selectedFeature.data.id === pt.id;
-      const vSummary = this.simState?.ahp?.villageSummaries?.find((v) => v.id === pt.id);
+      let fillColor = '#7c3aed';
+      if (pt.category === 'reservoir') fillColor = '#0369a1';
+      else if (pt.category === 'village') fillColor = isFlooded ? '#dc2626' : '#16a34a';
+      else if (pt.category === 'administration') fillColor = isFlooded ? '#dc2626' : '#7c3aed';
+      else if (pt.category === 'administration_neighbor') fillColor = '#64748b';
+      else if (pt.category === 'landmark') fillColor = '#0f766e';
 
-      let markerColor = '#1e293b';
-      let shortLabel = pt.name_th;
-      if (pt.category === 'reservoir') {
-        markerColor = '#0369a1';
-        shortLabel = `${pt.name_th} (${pt.normal_storage_mcm}/${pt.max_storage_mcm} MCM)`;
-      } else if (pt.category === 'village') {
-        markerColor = vSummary ? vSummary.fsiClass.color : '#ea580c';
-        shortLabel = `ม.${pt.moo} ${pt.name_th.split(' (')[0].replace(/^ม\.\d\s*/, '')}`;
-      } else if (pt.category === 'administration') {
-        markerColor = '#7c3aed';
-        shortLabel = 'อบต.ตาสิทธิ์';
-      } else if (pt.category === 'administration_neighbor') {
-        markerColor = '#64748b';
-        shortLabel = 'ทต.จอมพลฯ';
-      } else if (pt.category === 'landmark') {
-        markerColor = '#0f766e';
-        shortLabel = 'ภูระฆัง ม.2';
-      }
+      const mslTxt = mslItem ? `${mslItem.groundMsl.toFixed(0)} ม.รทก.` : '';
+      const statusTxt = mslItem
+        ? (isFlooded ? `ท่วม ${mslItem.depthM.toFixed(1)} ม.` : 'พ้นน้ำ')
+        : '';
 
-      if (isSelected) {
-        ctx.beginPath();
-        ctx.arc(px, py, 13, 0, Math.PI * 2);
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-      }
+      const marker = L.circleMarker([pt.lat, pt.lon], {
+        radius: pt.category === 'reservoir' ? 9 : 7.5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor,
+        fillOpacity: 0.95
+      });
 
-      ctx.beginPath();
-      if (pt.category === 'reservoir') {
-        ctx.rect(px - 7, py - 7, 14, 14);
-      } else {
-        ctx.arc(px, py, pt.category === 'village' ? 7.5 : 6, 0, Math.PI * 2);
-      }
-      ctx.fillStyle = markerColor;
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
+      const shortName = pt.name_th.split(' (')[0];
+      marker.bindTooltip(`${shortName} (${mslTxt} | ${statusTxt})`, {
+        permanent: pt.category === 'village' || pt.category === 'administration' || pt.category === 'reservoir',
+        direction: 'top',
+        className: isFlooded ? 'map-label-flooded' : 'map-label-normal'
+      });
 
-      // ป้ายชื่อจุด
-      ctx.font = '600 10.5px "Segoe UI", Tahoma, sans-serif';
-      const tw = ctx.measureText(shortLabel).width + 10;
-      const labelY = py - 15;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
-      ctx.strokeStyle = markerColor;
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.roundRect(px - tw / 2, labelY - 9, tw, 17, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#0f172a';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(shortLabel, px, labelY - 0.5);
+      marker.on('click', () => this._inspectVerifiedPoint(pt));
+      marker.addTo(targetGroup);
     }
-
-    // ป้ายระบุสถานะความโปร่งใสบนมุมแผนที่
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-    ctx.beginPath();
-    ctx.roundRect(10, 10, 315, 24, 5);
-    ctx.fill();
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '11px "Segoe UI", Tahoma, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('9 พิกัดอ้างอิงจริง (EPSG:4326) | แนวคลอง/DEM เป็นโครงสังเขปสาธิต', 18, 22);
-
-    // เข็มทิศ N
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.beginPath();
-    ctx.arc(width - 26, 26, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('N', width - 26, 27);
-
-    ctx.restore();
   }
 }

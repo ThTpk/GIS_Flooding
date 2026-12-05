@@ -1,13 +1,19 @@
 /**
  * main.js
- * ตัวควบคุมหลัก (Phase 2 — ผสานข้อมูลวิจัยจริงจาก 03_tasit_area_parameters.json)
+ * ตัวควบคุมหลัก (Phase 2 + แผนที่จริง Leaflet + DEM ความสูง m MSL + ประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง)
  */
 
 import { computeRainfallAndEws, evaluateBasinHydrology } from './models/hydrology.js';
 import { buildSpatialGrid, runOverland2dSimulation } from './models/overland2d.js';
 import { computeAhpFloodRisk } from './models/ahpRisk.js';
+import { assessInundationByMsl } from './models/inundationMsl.js';
 import { TasitGisMap } from './ui/gisMap.js';
-import { renderSimulationOutputs, renderGovernancePanel, renderVerifiedPointsSources } from './ui/simulationPanel.js';
+import {
+  renderSimulationOutputs,
+  renderGovernancePanel,
+  renderVerifiedPointsSources,
+  renderMslAssessmentPanel
+} from './ui/simulationPanel.js';
 import { FloodActionCenter } from './ui/actionCenter.js';
 
 async function loadJson(path) {
@@ -16,10 +22,10 @@ async function loadJson(path) {
   return res.json();
 }
 
-function evaluateScenario(grid, tasitParams, simParams, mutateGrid = false) {
+function evaluateScenario(grid, tasitParams, simParams, demData, mutateGrid = false) {
   const rainfall = computeRainfallAndEws(tasitParams, simParams);
   const basin = evaluateBasinHydrology(tasitParams, simParams, rainfall);
-  const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams);
+  const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams, demData);
   runOverland2dSimulation(targetGrid, simParams, rainfall);
   const ahp = computeAhpFloodRisk(targetGrid, tasitParams, basin, simParams, rainfall);
   return { rainfall, basin, ahp };
@@ -28,17 +34,19 @@ function evaluateScenario(grid, tasitParams, simParams, mutateGrid = false) {
 async function initApp() {
   const statusBannerEl = document.getElementById('data-status-banner');
   try {
-    const [tasitParams, checklists] = await Promise.all([
+    const [tasitParams, checklists, demData] = await Promise.all([
       loadJson('./data/tasit_parameters.json'),
-      loadJson('./data/action_checklists.json')
+      loadJson('./data/action_checklists.json'),
+      loadJson('./data/tasit_dem_elevation.json')
     ]);
 
-    const grid = buildSpatialGrid(tasitParams);
+    const grid = buildSpatialGrid(tasitParams, demData);
     const gisMap = new TasitGisMap(
-      document.getElementById('gis-canvas'),
+      document.getElementById('gis-map'),
       document.getElementById('feature-inspector'),
       document.getElementById('coords-readout'),
       tasitParams,
+      demData,
       grid
     );
     const actionCenter = new FloodActionCenter(
@@ -56,7 +64,7 @@ async function initApp() {
       custom_intensity_mmhr: 0,
       custom_rain_24h_mm: 0
     };
-    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, false);
+    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, false);
 
     const inputs = {
       scenarioMode: document.getElementById('input-scenario-mode'),
@@ -70,7 +78,8 @@ async function initApp() {
       amc: document.getElementById('input-amc'),
       pumpMult: document.getElementById('input-pump-mult'),
       sudsCnRed: document.getElementById('input-suds'),
-      detentionM3: document.getElementById('input-detention')
+      detentionM3: document.getElementById('input-detention'),
+      floodMsl: document.getElementById('input-flood-msl')
     };
 
     const scenarioDescEl = document.getElementById('scenario-desc');
@@ -81,7 +90,8 @@ async function initApp() {
       tailwater: document.getElementById('val-tailwater'),
       pumpMult: document.getElementById('val-pump-mult'),
       suds: document.getElementById('val-suds'),
-      detention: document.getElementById('val-detention')
+      detention: document.getElementById('val-detention'),
+      floodMsl: document.getElementById('val-flood-msl')
     };
 
     const outputEls = {
@@ -101,6 +111,9 @@ async function initApp() {
       wmoNoteEl: document.getElementById('wmo-climate-note')
     };
 
+    const mslPanelEl = document.getElementById('msl-assessment-panel');
+    let lastSimState = null;
+
     function applyScenarioTemplate(scenarioId) {
       const sc = tasitParams.scenarios_6_1.find((s) => s.id === scenarioId);
       if (!sc) return;
@@ -116,6 +129,14 @@ async function initApp() {
       inputs.sudsCnRed.value = String(p.suds_cn_reduction ?? 0);
       inputs.detentionM3.value = String(p.detention_volume_m3 ?? 0);
       if (scenarioDescEl) scenarioDescEl.textContent = sc.description;
+    }
+
+    function updateMslOnly() {
+      const floodLevelMsl = Number(inputs.floodMsl.value);
+      valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
+      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl);
+      gisMap.setData(grid, lastSimState, mslAssessment);
+      renderMslAssessmentPanel(mslPanelEl, mslAssessment, demData);
     }
 
     function runSimulation() {
@@ -146,10 +167,15 @@ async function initApp() {
       valueLabels.suds.textContent = `-${simParams.suds_cn_reduction} CN`;
       valueLabels.detention.textContent = `${(simParams.detention_volume_m3 / 1000).toFixed(0)} พัน ลบ.ม.`;
 
-      const simState = evaluateScenario(grid, tasitParams, simParams, true);
-      gisMap.setData(grid, simState);
-      renderSimulationOutputs(outputEls, simState, baselineState, tasitParams);
-      actionCenter.render(simState.rainfall.ews);
+      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, true);
+      const floodLevelMsl = Number(inputs.floodMsl.value);
+      valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
+      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl);
+
+      gisMap.setData(grid, lastSimState, mslAssessment);
+      renderSimulationOutputs(outputEls, lastSimState, baselineState, tasitParams);
+      renderMslAssessmentPanel(mslPanelEl, mslAssessment, demData);
+      actionCenter.render(lastSimState.rainfall.ews);
     }
 
     inputs.scenarioMode.addEventListener('change', () => {
@@ -157,13 +183,27 @@ async function initApp() {
       runSimulation();
     });
 
+    inputs.floodMsl.addEventListener('input', updateMslOnly);
+    inputs.floodMsl.addEventListener('change', updateMslOnly);
+
+    document.querySelectorAll('[data-msl-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        inputs.floodMsl.value = btn.getAttribute('data-msl-preset');
+        updateMslOnly();
+      });
+    });
+
     Object.entries(inputs).forEach(([key, el]) => {
-      if (key === 'scenarioMode') return;
+      if (key === 'scenarioMode' || key === 'floodMsl') return;
       el.addEventListener('input', () => {
         inputs.customRain24h.disabled = !inputs.customRainToggle.checked;
         runSimulation();
       });
       el.addEventListener('change', runSimulation);
+    });
+
+    document.getElementById('input-basemap').addEventListener('change', (e) => {
+      gisMap.setBasemap(e.target.value);
     });
 
     document.querySelectorAll('[data-layer]').forEach((cb) => {
@@ -189,6 +229,7 @@ async function initApp() {
       btn.addEventListener('click', () => {
         const tabId = btn.getAttribute('data-tab');
         document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+        document.getElementById('tab-msl-inundation').style.display = tabId === 'msl-inundation' ? 'block' : 'none';
         document.getElementById('tab-risk-action').style.display = tabId === 'risk-action' ? 'block' : 'none';
         document.getElementById('tab-governance').style.display = tabId === 'governance' ? 'block' : 'none';
       });

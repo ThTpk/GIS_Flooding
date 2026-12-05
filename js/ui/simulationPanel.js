@@ -122,6 +122,58 @@ export function renderVerifiedPointsSources(containerEl, tasitParams) {
   `;
 }
 
+export function renderMslAssessmentPanel(containerEl, mslAssessment, demData) {
+  if (!containerEl || !mslAssessment) return;
+  const H = mslAssessment.floodLevelMsl;
+
+  const pointsRows = mslAssessment.verifiedAssessment.map((pt) => {
+    const statusBadge = pt.isFlooded
+      ? `<span class="risk-pill" style="background:#dc2626">ท่วมลึก ${pt.depthM.toFixed(1)} ม.</span>`
+      : `<span class="risk-pill" style="background:#16a34a">พ้นน้ำ +${pt.clearanceM.toFixed(1)} ม.</span>`;
+    return `
+      <tr>
+        <td>${pt.name_th.split(' (')[0]}</td>
+        <td style="text-align:right;"><strong>${pt.groundMsl.toFixed(0)} ม.</strong></td>
+        <td style="text-align:center;">${statusBadge}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const villageRows = mslAssessment.villageInundation.map((v) => `
+    <div class="village-card" style="border-left: 4px solid ${v.floodedPct > 50 ? '#dc2626' : (v.floodedPct > 0 ? '#f97316' : '#16a34a')}">
+      <div class="village-card-top">
+        <span class="village-name">${v.name_th.split(' (')[0]}</span>
+        <span class="risk-pill" style="background:${v.floodedPct > 50 ? '#dc2626' : (v.floodedPct > 0 ? '#f97316' : '#16a34a')}">ท่วม ${v.floodedPct.toFixed(0)}% ของพื้นที่</span>
+      </div>
+      <div class="village-metrics">
+        <span>ระดับพื้นดิน: <strong>${v.minGroundMsl.toFixed(0)}–${v.maxGroundMsl.toFixed(0)} ม.รทก.</strong></span>
+        <span>จุดอ้างอิง: <strong>${v.refPointMsl.toFixed(0)} ม.รทก.</strong></span>
+        <span>ลึกสุด: <strong>${v.maxDepthM.toFixed(1)} ม.</strong></span>
+      </div>
+    </div>
+  `).join('');
+
+  containerEl.innerHTML = `
+    <div class="msl-summary-box">
+      <div>ณ ระดับน้ำ <strong>${H.toFixed(1)} ม.รทก. (m MSL)</strong>: กริดพื้นที่ศึกษาถูกน้ำท่วม <strong>${mslAssessment.floodedCells}/${mslAssessment.totalCells} ช่อง (${mslAssessment.floodedPct.toFixed(1)}%)</strong> | ความลึกเฉลี่ยบริเวณที่ท่วม <strong>${mslAssessment.avgDepthFloodedM.toFixed(1)} ม.</strong> (สูงสุด ${mslAssessment.maxDepthM.toFixed(1)} ม.)</div>
+      <div class="citation-line">วิธีประเมิน: เปรียบเทียบระดับน้ำทะเลปานกลาง (H_flood - Z_ground) กับข้อมูลความสูง DEM จริง: ${demData?._meta?.source || 'Copernicus DEM GLO-90'} (${demData?._meta?.resolution_note || ''})</div>
+    </div>
+
+    <div style="margin-top:8px;">
+      <div class="kpi-label" style="font-weight:700;margin-bottom:4px;">สรุปพื้นที่ท่วมรายหมู่บ้าน (ม.1–ม.4)</div>
+      <div class="village-list">${villageRows}</div>
+    </div>
+
+    <div style="margin-top:8px;">
+      <div class="kpi-label" style="font-weight:700;margin-bottom:4px;">เกณฑ์ระดับน้ำเริ่มท่วมแต่ละจุดอ้างอิง (เรียงจากต่ำไปสูง)</div>
+      <table class="gantt-table">
+        <thead><tr><th>สถานที่ / จุดอ้างอิง</th><th>ความสูงพื้นดิน (ม.รทก.)</th><th>สถานะ ณ ${H.toFixed(1)} ม.</th></tr></thead>
+        <tbody>${pointsRows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 export function renderGovernancePanel(containerEl, tasitParams) {
   if (!containerEl || !tasitParams) return;
 
