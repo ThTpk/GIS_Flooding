@@ -1,0 +1,678 @@
+{
+  "metadata": {
+    "project_name": "ระบบ GIS และแบบจำลองทางคณิตศาสตร์วิเคราะห์จุดเสี่ยงน้ำท่วม–คาดการณ์การไหลของน้ำ อบต.ตาสิทธิ์",
+    "target_area": {
+      "sao_name_th": "องค์การบริหารส่วนตำบลตาสิทธิ์ (อบต.ตาสิทธิ์)",
+      "subdistrict": "ตาสิทธิ์ (Ta Sit)",
+      "district": "ปลวกแดง (Pluak Daeng)",
+      "province": "ระยอง (Rayong)",
+      "postal_code": "21140",
+      "basin": "ลุ่มน้ำชายฝั่งทะเลตะวันออก (Eastern Gulf Coast Basin)",
+      "population_approx": 10116,
+      "population_male": 5066,
+      "population_female": 5050,
+      "population_source": "สถิติประชากรตำบลตาสิทธิ์ (rayongtouristpolice.com / ฐานข้อมูลท้องถิ่น)",
+      "jurisdiction_note": "อบต.ตาสิทธิ์ ดูแลพื้นที่ตำบลตาสิทธิ์นอกเขตเทศบาลตำบลจอมพลเจ้าพระยา"
+    },
+    "github_repository": "https://github.com/ThTpk/GIS_Flooding",
+    "methodology_template_source": "โครงสร้างวิธีการศึกษาและขอบเขตงานจากแม่แบบข้อเสนอโครงการ สจล. (extracted_proposal.txt) ปรับประยุกต์สำหรับ อบต.ตาสิทธิ์",
+    "prepared_by": "Agent 1 (Flood Research & Modeling Analyst)",
+    "version": "1.0.0",
+    "last_updated": "2026-12-05",
+    "data_transparency_notice": "ข้อมูลพิกัดสถานที่ราชการ วัด รพ.สต. หมู่บ้าน อ่างเก็บน้ำ สถิติภูมิอากาศ WMO ตาราง CN (USDA TR-55) และ Manning's n (Chow 1959) เป็นข้อมูลอ้างอิงจริง ส่วนข้อมูลที่ระบุ is_demo_parameter=true หรือ is_demo_geometry=true (เช่น หน้าตัดคลองปลวกแดง พื้นที่ลุ่มน้ำย่อย ค่าสัมประสิทธิ์ IDF ทดลอง และเส้นโครงข่ายคลอง) เป็นค่าสาธิตตามวรรณกรรมจนกว่าจะมีการสำรวจภาคสนามด้วย GNSS/RTK และขอตาราง IDF ทางการจากกรมชลประทาน"
+  },
+  "spatial_reference": {
+    "crs": "EPSG:4326",
+    "recommended_metric_crs_for_gis": "EPSG:32647 (WGS 84 / UTM Zone 47N)",
+    "map_center": {
+      "lat": 13.042,
+      "lon": 101.225,
+      "zoom": 13
+    },
+    "verified_points": [
+      {
+        "id": "sao_tasit_office",
+        "name_th": "สำนักงาน อบต.ตาสิทธิ์",
+        "category": "administration",
+        "moo": 2,
+        "address": "เลขที่ 46 หมู่ที่ 2 ต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง 21140 (ใกล้ ทล.3138 / ตลาดตาสิทธิ์)",
+        "lat": 13.05461,
+        "lon": 101.21804,
+        "is_demo_geometry": false,
+        "source": "ข้อมูลพิกัดสถานที่ราชการท้องถิ่น (yellowpages.co.th / GPS ท้องถิ่น)"
+      },
+      {
+        "id": "moo1_khlong_kram",
+        "name_th": "ม.1 บ้านคลองกรำ (จุดอ้างอิง: วัดคลองกรำ)",
+        "category": "village",
+        "moo": 1,
+        "notes": "ชุมชนดั้งเดิมและย่านโครงการบ้านจัดสรร ใกล้คลองกรำและโรงเรียนบ้านคลองกรำ",
+        "lat": 13.02339,
+        "lon": 101.20901,
+        "is_demo_geometry": false,
+        "source": "พิกัดวัดคลองกรำ ต.ตาสิทธิ์ (watthaifinder.com / แผนที่ GPS)"
+      },
+      {
+        "id": "moo2_khao_rakhang",
+        "name_th": "ม.2 บ้านเขาระฆัง",
+        "category": "village",
+        "moo": 2,
+        "notes": "พื้นที่ราบเชิงเขา มีโครงการป่าชุมชนบ้านเขาระฆัง (>76 ไร่) และเกษตรกรรมผสมผสาน (สับปะรด ปาล์ม ยางพารา)",
+        "lat": 13.031311,
+        "lon": 101.232957,
+        "is_demo_geometry": false,
+        "source": "พิกัดบ้านเขาระฆัง ม.2 ต.ตาสิทธิ์ (noplink.com)"
+      },
+      {
+        "id": "moo2_phu_rakhang",
+        "name_th": "สำนักสงฆ์ภูระฆัง (บ้านใต้สุน ม.2)",
+        "category": "landmark",
+        "moo": 2,
+        "lat": 13.075572,
+        "lon": 101.219612,
+        "is_demo_geometry": false,
+        "source": "พิกัดแผนที่ GPS ท้องถิ่น (ม.2 ต.ตาสิทธิ์)"
+      },
+      {
+        "id": "moo3_nong_khang_khao",
+        "name_th": "ม.3 บ้านหนองค้างคาว (จุดอ้างอิง: รพ.สต.บ้านหนองค้างคาว)",
+        "category": "village",
+        "moo": 3,
+        "notes": "ชุมชนใกล้แนวทางหลวงชนบท รย.7086 อ่างหนองค้างคาว และเขตอุตสาหกรรม",
+        "lat": 13.05501,
+        "lon": 101.20301,
+        "is_demo_geometry": false,
+        "source": "ข้อมูล รพ.สต.บ้านหนองค้างคาว (moph.go.th / healthserv.net)"
+      },
+      {
+        "id": "chomphon_chaophraya_municipality",
+        "name_th": "สำนักงานเทศบาลตำบลจอมพลเจ้าพระยา (เขตคาบเกี่ยว ม.3)",
+        "category": "administration_neighbor",
+        "moo": 3,
+        "notes": "อปท. ข้างเคียงในพื้นที่ ม.3 ต.ตาสิทธิ์ ใกล้แหล่งน้ำอ่างเก็บน้ำหนองค้างคาว",
+        "lat": 13.058167,
+        "lon": 101.197972,
+        "is_demo_geometry": false,
+        "source": "Wikipedia (13°03'29.4\"N 101°11'52.7\"E)"
+      },
+      {
+        "id": "moo4_noen_samran",
+        "name_th": "ม.4 บ้านเนินสำราญ",
+        "category": "village",
+        "moo": 4,
+        "notes": "หมู่บ้านขนาดใหญ่ ประชากรหนาแน่น มีตลาดเนินสำราญและพื้นที่เกษตรกรรม/สวนป่า",
+        "lat": 13.013669,
+        "lon": 101.279385,
+        "is_demo_geometry": false,
+        "source": "พิกัดบ้านเนินสำราญ ม.4 ต.ตาสิทธิ์ (noplink.com)"
+      },
+      {
+        "id": "nong_pla_lai_reservoir",
+        "name_th": "อ่างเก็บน้ำหนองปลาไหล",
+        "category": "reservoir",
+        "notes": "กรมชลประทาน โครงการชลประทานระยอง (ต.ละหาร/คาบเกี่ยว ต.ตาสิทธิ์ อ.ปลวกแดง)",
+        "lat": 12.949444,
+        "lon": 101.262778,
+        "normal_storage_mcm": 163.75,
+        "temp_collapsible_weir_mcm": 187.62,
+        "max_storage_mcm": 205.85,
+        "catchment_area_sqkm": 408.0,
+        "water_surface_area_sqkm": 22.89,
+        "is_demo_geometry": false,
+        "source": "กรมชลประทาน (rid.go.th) / ONWR"
+      },
+      {
+        "id": "dok_krai_reservoir",
+        "name_th": "อ่างเก็บน้ำดอกกราย",
+        "category": "reservoir",
+        "notes": "โครงการชลประทานระยอง (ม.6 ต.แม่น้ำคู้ อ.ปลวกแดง) เคยเกิดน้ำล้น Spillway ส่งผลต่อพื้นที่ลุ่มต่ำริมคลอง",
+        "lat": 12.896432,
+        "lon": 101.224761,
+        "normal_storage_mcm": 79.41,
+        "max_storage_mcm": 82.0,
+        "min_storage_mcm": 3.0,
+        "catchment_area_sqkm": 291.0,
+        "water_surface_area_sqkm": 12.0,
+        "spillway_capacity_cms": 340.0,
+        "is_demo_geometry": false,
+        "source": "กรมชลประทาน (rid.go.th) / อบจ.ระยอง"
+      }
+    ],
+    "demo_schematic_polylines": {
+      "is_demo_geometry": true,
+      "warning_th": "เส้นโครงข่ายคลองและทางหลวงเป็นแนวสังเขป (Schematic Polyline) สำหรับแสดงผล GIS สาธิต ต้องแทนที่ด้วย Shapefile/GeoJSON จากกรมชลประทาน กรมทางหลวง และสำรวจ GNSS/RTK จริง",
+      "highways": [
+        {
+          "id": "hwy_3138_tasit",
+          "name_th": "ทล.3138 (บ้านบึง–บ้านค่าย ช่วง ต.ตาสิทธิ์)",
+          "role": "ถนนสายหลักตัดผ่านพื้นที่ อบต.ตาสิทธิ์ และแนวระบายน้ำ",
+          "coordinates": [
+            [13.063, 101.192],
+            [13.058, 101.198],
+            [13.055, 101.218],
+            [13.038, 101.236],
+            [13.015, 101.258]
+          ]
+        }
+      ],
+      "canals": [
+        {
+          "id": "khlong_kram_schematic",
+          "name_th": "ลำห้วยคลองกรำ (แนวสังเขปเชื่อม ม.1)",
+          "coordinates": [
+            [13.048, 101.202],
+            [13.035, 101.206],
+            [13.023, 101.209],
+            [13.008, 101.216]
+          ]
+        },
+        {
+          "id": "khlong_pluak_daeng_schematic",
+          "name_th": "คลองปลวกแดง (แนวสังเขประบายสู่อ่างฯ หนองปลาไหล)",
+          "coordinates": [
+            [13.052, 101.219],
+            [13.031, 101.231],
+            [13.005, 101.242],
+            [12.978, 101.252],
+            [12.952, 101.261]
+          ]
+        }
+      ]
+    }
+  },
+  "ahp_model": {
+    "description": "GIS-MCDA Analytic Hierarchy Process (Saaty 1980; Kazakis et al. 2015; Vojtek & Vojteková 2019)",
+    "is_demo_parameter": true,
+    "consistency": {
+      "n": 7,
+      "lambda_max": 7.08999,
+      "ci": 0.015,
+      "ri": 1.32,
+      "cr": 0.01136,
+      "cr_threshold": 0.10,
+      "is_consistent": true
+    },
+    "factors": [
+      {
+        "id": "distance_from_river",
+        "name_th": "ระยะห่างจากลำน้ำ",
+        "unit": "m",
+        "weight": 0.2562,
+        "reclass_rules": [
+          { "range": "< 100 m", "score": 5, "risk": "สูงมาก" },
+          { "range": "100 - 250 m", "score": 4, "risk": "สูง" },
+          { "range": "250 - 500 m", "score": 3, "risk": "ปานกลาง" },
+          { "range": "500 - 1000 m", "score": 2, "risk": "ต่ำ" },
+          { "range": "> 1000 m", "score": 1, "risk": "ต่ำมาก" }
+        ]
+      },
+      {
+        "id": "slope",
+        "name_th": "ความลาดชันพื้นที่ (Slope)",
+        "unit": "%",
+        "weight": 0.2123,
+        "reclass_rules": [
+          { "range": "< 2%", "score": 5, "risk": "สูงมาก" },
+          { "range": "2 - 5%", "score": 4, "risk": "สูง" },
+          { "range": "5 - 10%", "score": 3, "risk": "ปานกลาง" },
+          { "range": "10 - 15%", "score": 2, "risk": "ต่ำ" },
+          { "range": "> 15%", "score": 1, "risk": "ต่ำมาก" }
+        ]
+      },
+      {
+        "id": "lulc",
+        "name_th": "การใช้ประโยชน์ที่ดิน (LULC)",
+        "unit": "class",
+        "weight": 0.1641,
+        "reclass_rules": [
+          { "range": "พื้นที่ชุมชนหนาแน่น/อุตสาหกรรม/ถนน", "score": 5, "risk": "สูงมาก" },
+          { "range": "ชุมชนกึ่งเมือง/หมู่บ้านจัดสรร", "score": 4, "risk": "สูง" },
+          { "range": "พื้นที่เกษตรกรรม/พืชไร่", "score": 3, "risk": "ปานกลาง" },
+          { "range": "สวนไม้ยืนต้น/ยางพารา/ปาล์ม", "score": 2, "risk": "ต่ำ" },
+          { "range": "ป่าชุมชน/พื้นที่ป่าธรรมชาติ", "score": 1, "risk": "ต่ำมาก" }
+        ]
+      },
+      {
+        "id": "twi",
+        "name_th": "ดัชนีความชื้นเชิงภูมิประเทศ (TWI)",
+        "unit": "dimensionless",
+        "formula": "ln(As / tan(beta))",
+        "weight": 0.1398,
+        "reclass_rules": [
+          { "range": "> 12", "score": 5, "risk": "สูงมาก" },
+          { "range": "9 - 12", "score": 4, "risk": "สูง" },
+          { "range": "6 - 9", "score": 3, "risk": "ปานกลาง" },
+          { "range": "3 - 6", "score": 2, "risk": "ต่ำ" },
+          { "range": "< 3", "score": 1, "risk": "ต่ำมาก" }
+        ]
+      },
+      {
+        "id": "drainage_density",
+        "name_th": "ความหนาแน่นทางน้ำ",
+        "unit": "km/km2",
+        "weight": 0.0895,
+        "reclass_rules": [
+          { "range": "> 2.5", "score": 5, "risk": "สูงมาก" },
+          { "range": "1.8 - 2.5", "score": 4, "risk": "สูง" },
+          { "range": "1.2 - 1.8", "score": 3, "risk": "ปานกลาง" },
+          { "range": "0.6 - 1.2", "score": 2, "risk": "ต่ำ" },
+          { "range": "< 0.6", "score": 1, "risk": "ต่ำมาก" }
+        ]
+      },
+      {
+        "id": "rainfall",
+        "name_th": "ปริมาณน้ำฝน/ความเข้มฝน",
+        "unit": "mm/24hr",
+        "weight": 0.0755,
+        "reclass_rules": [
+          { "range": "> 150", "score": 5, "risk": "สูงมาก" },
+          { "range": "90 - 150", "score": 4, "risk": "สูง" },
+          { "range": "60 - 90", "score": 3, "risk": "ปานกลาง" },
+          { "range": "35 - 60", "score": 2, "risk": "ต่ำ" },
+          { "range": "< 35", "score": 1, "risk": "ต่ำมาก" }
+        ]
+      },
+      {
+        "id": "soil_hsg",
+        "name_th": "กลุ่มดินอุทกวิทยา (HSG)",
+        "unit": "group",
+        "weight": 0.0626,
+        "reclass_rules": [
+          { "range": "Group D / พื้นที่ถมบดอัด", "score": 5, "risk": "สูงมาก" },
+          { "range": "Group C (ซึมช้า)", "score": 4, "risk": "สูง" },
+          { "range": "Group B (ดินร่วนปนทรายมาตรฐาน)", "score": 3, "risk": "ปานกลาง" },
+          { "range": "Group A (ทรายระบายเร็ว)", "score": 1, "risk": "ต่ำมาก" }
+        ]
+      }
+    ],
+    "pairwise_matrix_7x7": [
+      [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0],
+      [1.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0],
+      [0.5, 1.0, 1.0, 1.0, 2.0, 2.0, 3.0],
+      [0.5, 0.5, 1.0, 1.0, 2.0, 2.0, 2.0],
+      [0.3333, 0.5, 0.5, 0.5, 1.0, 1.0, 2.0],
+      [0.3333, 0.3333, 0.5, 0.5, 1.0, 1.0, 1.0],
+      [0.25, 0.3333, 0.3333, 0.5, 0.5, 1.0, 1.0]
+    ],
+    "fsi_classification": [
+      { "level": 1, "label_th": "เสี่ยงต่ำมาก", "min": 1.0, "max": 1.8, "color": "#22c55e" },
+      { "level": 2, "label_th": "เสี่ยงต่ำ", "min": 1.8, "max": 2.6, "color": "#84cc16" },
+      { "level": 3, "label_th": "เสี่ยงปานกลาง", "min": 2.6, "max": 3.4, "color": "#eab308" },
+      { "level": 4, "label_th": "เสี่ยงสูง", "min": 3.4, "max": 4.2, "color": "#f97316" },
+      { "level": 5, "label_th": "เสี่ยงสูงมาก", "min": 4.2, "max": 5.0, "color": "#ef4444" }
+    ]
+  },
+  "hydrology_and_hydraulics": {
+    "equations": {
+      "scs_cn": {
+        "S_mm": "(25400 / CN) - 254",
+        "Ia_mm": "0.2 * S",
+        "Q_mm": "P > Ia ? Math.pow(P - Ia, 2) / (P - Ia + S) : 0",
+        "amc_I": "(4.2 * CN2) / (10 - 0.058 * CN2)",
+        "amc_III": "(23 * CN2) / (10 + 0.13 * CN2)"
+      },
+      "rational_method": {
+        "Qp_cms": "0.278 * C_eq * I_mmhr * A_sqkm",
+        "Tc_kirpich_min": "0.0195 * Math.pow(L_m, 0.77) * Math.pow(S_ch, -0.385)"
+      },
+      "mannings_equation": {
+        "V_mps": "(1 / n) * Math.pow(R, 2 / 3) * Math.pow(S0, 0.5)",
+        "Q_cap_cms": "A_c * V",
+        "trapezoid_Ac": "(b + z * y) * y",
+        "trapezoid_Pw": "b + 2 * y * Math.sqrt(1 + z * z)",
+        "circular_full_Ac": "Math.PI * Math.pow(D, 2) / 4",
+        "circular_full_R": "D / 4"
+      }
+    },
+    "scs_cn_table_tr55": {
+      "source": "USDA-NRCS Technical Release 55 (TR-55, 1986) — AMC II",
+      "is_demo_parameter": false,
+      "classes": [
+        { "id": "commercial", "name_th": "ย่านพาณิชยกรรม/ตลาด (เช่น ตลาดตาสิทธิ์/เนินสำราญ)", "impervious_pct": 85, "A": 89, "B": 92, "C": 94, "D": 95 },
+        { "id": "industrial", "name_th": "เขตอุตสาหกรรม/โรงงาน (โซน EEC)", "impervious_pct": 72, "A": 81, "B": 88, "C": 91, "D": 93 },
+        { "id": "residential_dense", "name_th": "ที่อยู่อาศัยหนาแน่น/ทาวน์โฮม/บ้านจัดสรร (≤1/8 เอเคอร์)", "impervious_pct": 65, "A": 77, "B": 85, "C": 90, "D": 92 },
+        { "id": "residential_medium", "name_th": "ที่อยู่อาศัยปานกลาง (1/4 เอเคอร์)", "impervious_pct": 38, "A": 61, "B": 75, "C": 83, "D": 87 },
+        { "id": "residential_rural", "name_th": "ชุมชนชนบท/บ้านสวน (1 เอเคอร์)", "impervious_pct": 20, "A": 51, "B": 68, "C": 79, "D": 84 },
+        { "id": "agriculture_row", "name_th": "เกษตรกรรม/พืชไร่ (ไม่มีมาตรการอนุรักษ์ดิน)", "impervious_pct": 0, "A": 72, "B": 81, "C": 88, "D": 91 },
+        { "id": "agriculture_orchard_good", "name_th": "สวนไม้ยืนต้น/ยางพารา/ปาล์ม/ทุ่งหญ้า (สภาพดี)", "impervious_pct": 0, "A": 39, "B": 61, "C": 74, "D": 80 },
+        { "id": "forest_good", "name_th": "ป่าชุมชน/ป่าไม้สภาพสมบูรณ์ (เช่น ป่าชุมชนเขาระฆัง)", "impervious_pct": 0, "A": 25, "B": 55, "C": 70, "D": 77 },
+        { "id": "paved_roads", "name_th": "ถนนลาดยาง/คอนกรีต/ลานจอดรถ (ทล.3138)", "impervious_pct": 98, "A": 98, "B": 98, "C": 98, "D": 98 }
+      ]
+    },
+    "rational_c_table": {
+      "source": "Chow, Maidment & Mays (1988) Applied Hydrology & แนวทางกรมทางหลวง/กรมโยธาธิการและผังเมือง",
+      "is_demo_parameter": false,
+      "classes": [
+        { "id": "commercial", "name_th": "ย่านพาณิชยกรรม/ถนนคอนกรีต-แอสฟัลต์", "min": 0.70, "typical": 0.85, "max": 0.95 },
+        { "id": "industrial", "name_th": "เขตอุตสาหกรรม/คลังสินค้า (EEC)", "min": 0.50, "typical": 0.80, "max": 0.90 },
+        { "id": "residential_dense", "name_th": "บ้านจัดสรรหนาแน่น/อาคารแถว", "min": 0.60, "typical": 0.68, "max": 0.75 },
+        { "id": "residential_suburban", "name_th": "บ้านเดี่ยวชานเมือง/ชุมชนกึ่งเมือง", "min": 0.30, "typical": 0.45, "max": 0.60 },
+        { "id": "agriculture", "name_th": "พื้นที่เกษตรกรรม/พืชไร่ (สับปะรด/มันสำปะหลัง)", "min": 0.30, "typical": 0.45, "max": 0.60 },
+        { "id": "orchard_pasture", "name_th": "สวนยางพารา/ปาล์ม/ทุ่งหญ้า", "min": 0.15, "typical": 0.30, "max": 0.45 },
+        { "id": "forest", "name_th": "ป่าชุมชน/ป่าธรรมชาติ", "min": 0.10, "typical": 0.20, "max": 0.30 }
+      ]
+    },
+    "mannings_n_table": {
+      "source": "Chow, V. T. (1959) Open-Channel Hydraulics",
+      "is_demo_parameter": false,
+      "classes": [
+        { "id": "concrete_trowel", "name_th": "คลอง/รางคอนกรีตขัดมัน", "min": 0.011, "normal": 0.013, "max": 0.015 },
+        { "id": "concrete_rough", "name_th": "คลอง/ท่อคอนกรีตผิวหยาบ", "min": 0.015, "normal": 0.017, "max": 0.020 },
+        { "id": "earth_clean", "name_th": "คลองดินตรง สะอาด ขุดลอกใหม่", "min": 0.018, "normal": 0.022, "max": 0.025 },
+        { "id": "earth_grass_weeds", "name_th": "คลองดินคดเคี้ยว มีหญ้าและวัชพืชปานกลาง", "min": 0.025, "normal": 0.030, "max": 0.033 },
+        { "id": "earth_dense_weeds", "name_th": "คลองดินไม่บำรุงรักษา/วัชพืชหนาแน่น", "min": 0.050, "normal": 0.080, "max": 0.120 },
+        { "id": "floodplain_crops", "name_th": "พื้นที่น้ำท่วมหลาก (เกษตร/ทุ่งหญ้า)", "min": 0.025, "normal": 0.035, "max": 0.050 },
+        { "id": "floodplain_urban_brush", "name_th": "พื้นที่น้ำท่วมหลาก (พุ่มไม้/สิ่งปลูกสร้างชุมชน)", "min": 0.045, "normal": 0.070, "max": 0.120 }
+      ]
+    },
+    "demo_subcatchments_tasit": {
+      "is_demo_parameter": true,
+      "warning_th": "ค่าพื้นที่รับน้ำ ความยาวลำน้ำ ความลาดชัน และหน้าตัดคลองเป็นค่าสาธิต (Demo Sub-catchments) เพื่อรันแบบจำลองบนเว็บ ต้องปรับเทียบจากการสำรวจ DEM/RTK และหน้าตัดคลองจริง",
+      "zones": [
+        {
+          "id": "zone_m1_khlong_kram",
+          "name_th": "โซน ม.1 บ้านคลองกรำ (ชุมชนจัดสรร + เกษตร)",
+          "area_sqkm": 4.2,
+          "flow_length_m": 2600,
+          "slope_m_per_m": 0.0045,
+          "default_hsg": "B",
+          "composite_cn_amc2": 79,
+          "composite_c": 0.56,
+          "channel_type": "คลองกรำ (คลองดินมีวัชพืชปานกลาง)",
+          "channel_width_b_m": 4.5,
+          "channel_depth_y_m": 2.2,
+          "side_slope_z": 1.5,
+          "channel_slope_s0": 0.0022,
+          "mannings_n": 0.030,
+          "pump_capacity_cms": 0.0
+        },
+        {
+          "id": "zone_m2_khao_rakhang_sao",
+          "name_th": "โซน ม.2 บ้านเขาระฆัง – อบต.ตาสิทธิ์ – ทล.3138",
+          "area_sqkm": 5.1,
+          "flow_length_m": 3100,
+          "slope_m_per_m": 0.0065,
+          "default_hsg": "B",
+          "composite_cn_amc2": 76,
+          "composite_c": 0.52,
+          "channel_type": "ราง/คลองปลวกแดงตอนบน + ท่อลอด ทล.3138",
+          "channel_width_b_m": 5.5,
+          "channel_depth_y_m": 2.5,
+          "side_slope_z": 1.5,
+          "channel_slope_s0": 0.0025,
+          "mannings_n": 0.028,
+          "pump_capacity_cms": 0.5
+        },
+        {
+          "id": "zone_m3_nong_khang_khao",
+          "name_th": "โซน ม.3 บ้านหนองค้างคาว (รอยต่อ ทต.จอมพลเจ้าพระยา & โซน EEC)",
+          "area_sqkm": 3.8,
+          "flow_length_m": 2200,
+          "slope_m_per_m": 0.0038,
+          "default_hsg": "C",
+          "composite_cn_amc2": 86,
+          "composite_c": 0.68,
+          "channel_type": "ระบบท่อ/รางระบายเขตชุมชน-อุตสาหกรรม",
+          "channel_width_b_m": 4.0,
+          "channel_depth_y_m": 2.0,
+          "side_slope_z": 1.0,
+          "channel_slope_s0": 0.0018,
+          "mannings_n": 0.025,
+          "pump_capacity_cms": 0.8
+        },
+        {
+          "id": "zone_m4_noen_samran",
+          "name_th": "โซน ม.4 บ้านเนินสำราญ (ชุมชนหนาแน่น + สวนเกษตร)",
+          "area_sqkm": 4.9,
+          "flow_length_m": 2900,
+          "slope_m_per_m": 0.0052,
+          "default_hsg": "B",
+          "composite_cn_amc2": 74,
+          "composite_c": 0.48,
+          "channel_type": "ลำห้วยสาขาลงคลองปลวกแดง",
+          "channel_width_b_m": 5.0,
+          "channel_depth_y_m": 2.3,
+          "side_slope_z": 1.5,
+          "channel_slope_s0": 0.0024,
+          "mannings_n": 0.030,
+          "pump_capacity_cms": 0.0
+        }
+      ]
+    }
+  },
+  "rainfall_and_idf_rayong": {
+    "wmo_climate_normals_1991_2020": {
+      "station": "จังหวัดระยอง (Rayong)",
+      "source": "WMO / กรมอุตุนิยมวิทยา (1991–2020)",
+      "is_demo_parameter": false,
+      "annual_total_mm": 1406.7,
+      "wettest_month": { "month": "September", "mm": 268.8 },
+      "driest_month": { "month": "December", "mm": 7.5 },
+      "monthly_mm": {
+        "Jan": 29.3, "Feb": 32.2, "Mar": 70.5, "Apr": 84.7,
+        "May": 190.5, "Jun": 177.9, "Jul": 176.5, "Aug": 128.2,
+        "Sep": 268.8, "Oct": 196.3, "Nov": 44.3, "Dec": 7.5
+      }
+    },
+    "frequency_distribution_research": {
+      "recommended_distribution": "Gumbel Distribution (Non-stationary parameters)",
+      "source": "Araveeporn, A. (2024). A Comparison of Modelling Generalized Extreme Value Distribution of Rainfall Volume in Eastern Thailand Provinces. Journal of KMUTNB (1993–2022 data).",
+      "rid_reference_stations": ["Z.4 (อ.ปลวกแดง)", "Z.15 (อ.ปลวกแดง)", "Z.5 (อ.แกลง)", "อ.เมืองระยอง"]
+    },
+    "idf_sherman_demo_baseline": {
+      "is_demo_parameter": true,
+      "warning_th": "สัมประสิทธิ์สมการ IDF (a, m, b, n) เป็นค่าสาธิตเชิงประจักษ์สำหรับภาคตะวันออก (ให้ฝน 24 ชม. 128–259 มม.) เนื่องจากตารางทางการของสถานี Z.4/Z.15 อ.ปลวกแดง อยู่ในเล่มรายงานกรมชลประทานที่ต้องขอรับข้อมูลโดยตรง",
+      "equation": "I = (a * Math.pow(T, m)) / Math.pow(t_min + b, n)",
+      "a": 1850.0,
+      "m": 0.18,
+      "b": 18.0,
+      "n": 0.82,
+      "return_periods": [
+        { "T_years": 2, "I_1hr_mmhr": 58.9, "P_24hr_mm": 128.0, "design_use": "ท่อระบายน้ำชุมชน/เกษตร" },
+        { "T_years": 5, "I_1hr_mmhr": 69.4, "P_24hr_mm": 151.0, "design_use": "รางระบายน้ำสายรอง/หมู่บ้านจัดสรร" },
+        { "T_years": 10, "I_1hr_mmhr": 78.6, "P_24hr_mm": 171.0, "design_use": "คูคลองระบายน้ำสายหลัก/ถนน ทล.3138" },
+        { "T_years": 25, "I_1hr_mmhr": 92.7, "P_24hr_mm": 201.7, "design_use": "คลองระบายน้ำ/พื้นที่อุตสาหกรรม EEC" },
+        { "T_years": 50, "I_1hr_mmhr": 105.1, "P_24hr_mm": 228.5, "design_use": "อาคารป้องกันน้ำท่วมพื้นที่เศรษฐกิจ" },
+        { "T_years": 100, "I_1hr_mmhr": 119.0, "P_24hr_mm": 258.9, "design_use": "โครงสร้างหลัก/Spillway/ประเมินความเสี่ยงสูงสุด" }
+      ]
+    },
+    "ews_warning_thresholds": {
+      "source": "ศูนย์เตือนภัยพิบัติแห่งชาติ (ศภช./ปภ.) และ สทนช.",
+      "is_demo_parameter": false,
+      "levels": [
+        { "level": 1, "name_th": "เฝ้าระวัง", "color": "#eab308", "rain_24h_min_mm": 60, "rain_24h_max_mm": 89.9 },
+        { "level": 2, "name_th": "แจ้งเตือน / เตรียมพร้อม", "color": "#f97316", "rain_24h_min_mm": 90, "rain_24h_max_mm": 150 },
+        { "level": 3, "name_th": "วิกฤต / อพยพ (CBS)", "color": "#ef4444", "rain_24h_min_mm": 150.1, "rain_24h_max_mm": null }
+      ]
+    }
+  },
+  "model_chain_config": {
+    "pipeline_steps": [
+      "1. Hyetograph / IDF Rainfall Input",
+      "2. HEC-HMS (Rainfall-Runoff via SCS-CN / Rational Method)",
+      "3. EPA SWMM (Urban Pipes, Drains, Culverts & SuDS)",
+      "4. HEC-RAS 1D/2D (Canal Routing & Overland Inundation)",
+      "5. GIS Flood Hazard & Risk Mapping"
+    ],
+    "calibration_validation_metrics": [
+      { "metric": "NSE", "full_name": "Nash-Sutcliffe Efficiency", "acceptable_threshold": ">= 0.50 (Good >= 0.65)" },
+      { "metric": "R2", "full_name": "Coefficient of Determination", "acceptable_threshold": ">= 0.60" },
+      { "metric": "PBIAS", "full_name": "Percent Bias", "acceptable_threshold": "|PBIAS| < 25%" },
+      { "metric": "RMSE", "full_name": "Root Mean Square Error", "acceptable_threshold": "Minimize relative to depth" }
+    ],
+    "uncertainty_sensitivity_bands": {
+      "cn_variation": "+/- 5",
+      "mannings_n_variation_pct": "+/- 15%",
+      "dem_resolution_note": "ผลจำลองมีความไม่แน่นอนสูงขึ้นเมื่อใช้ DEM สาธารณะ (30 m) เทียบกับ LiDAR/GNSS RTK"
+    }
+  },
+  "scenarios_6_1": [
+    {
+      "id": "S1_baseline",
+      "group": "สถานการณ์ฐาน",
+      "name_th": "S1: สภาพพื้นที่และระบบระบายน้ำปัจจุบัน (Baseline)",
+      "description": "ฝนรอบปี 2 ปี ความชื้นดินปกติ (AMC II) ระดับน้ำปลายทางปกติ ไม่มีสิ่งกีดขวางรุนแรง",
+      "params": {
+        "return_period_years": 2,
+        "amc_mode": "AMC_II",
+        "tailwater_offset_m": 0.0,
+        "pipe_blockage_ratio": 0.0,
+        "mannings_n_multiplier": 1.0,
+        "pump_active": true,
+        "pump_multiplier": 1.0,
+        "channel_width_multiplier": 1.0,
+        "suds_cn_reduction": 0,
+        "detention_volume_m3": 0
+      }
+    },
+    {
+      "id": "S2_rainfall_extremes",
+      "group": "สถานการณ์ฝน",
+      "name_th": "S2: ฝนออกแบบคาบอุบัติซ้ำสูง (25–100 ปี / ฝนหนักวิกฤต)",
+      "description": "จำลองฝนรอบปี 10, 25, 50, 100 ปี ในสภาวะดินอิ่มน้ำฤดูฝน (AMC III) เทียบเกณฑ์วิกฤต >150 มม./24 ชม.",
+      "params": {
+        "return_period_years": 25,
+        "amc_mode": "AMC_III",
+        "tailwater_offset_m": 0.3,
+        "pipe_blockage_ratio": 0.0,
+        "mannings_n_multiplier": 1.0,
+        "pump_active": true,
+        "pump_multiplier": 1.0,
+        "channel_width_multiplier": 1.0,
+        "suds_cn_reduction": 0,
+        "detention_volume_m3": 0
+      }
+    },
+    {
+      "id": "S3_tailwater_high",
+      "group": "สถานการณ์น้ำปลายทาง",
+      "name_th": "S3: น้ำปลายทางคลองปลวกแดงสูง (อิทธิพลอ่างฯ หนองปลาไหล/ดอกกราย)",
+      "description": "ระดับน้ำในคลองรับน้ำสูงขึ้น (Backwater Effect) เมื่ออ่างฯ ระบายน้ำหรือล้น Spillway ทำให้ความลาดชันการไหลลดลง",
+      "params": {
+        "return_period_years": 10,
+        "amc_mode": "AMC_III",
+        "tailwater_offset_m": 1.2,
+        "effective_slope_penalty_factor": 0.65,
+        "pipe_blockage_ratio": 0.0,
+        "mannings_n_multiplier": 1.05,
+        "pump_active": true,
+        "pump_multiplier": 1.0,
+        "channel_width_multiplier": 1.0,
+        "suds_cn_reduction": 0,
+        "detention_volume_m3": 0
+      }
+    },
+    {
+      "id": "S4_system_failure",
+      "group": "สถานการณ์ระบบขัดข้อง",
+      "name_th": "S4: ระบบระบายน้ำขัดข้อง (ท่ออุดตัน 40% + เครื่องสูบหยุดทำงาน/ไฟดับ)",
+      "description": "จำลองภาวะขยะ/ตะกอนอุดตันปากท่อและตะแกรง 40% คลองตื้นเขินวัชพืชหนา (n x 1.4) และเครื่องสูบน้ำขัดข้อง",
+      "params": {
+        "return_period_years": 10,
+        "amc_mode": "AMC_II",
+        "tailwater_offset_m": 0.4,
+        "pipe_blockage_ratio": 0.40,
+        "mannings_n_multiplier": 1.4,
+        "pump_active": false,
+        "pump_multiplier": 0.0,
+        "channel_width_multiplier": 0.85,
+        "suds_cn_reduction": 0,
+        "detention_volume_m3": 0
+      }
+    },
+    {
+      "id": "S5_mitigation_integrated",
+      "group": "สถานการณ์มาตรการแก้ไข",
+      "name_th": "S5: มาตรการผสมผสาน (แก้คอขวด + เพิ่มกำลังสูบ + แก้มลิงย่อย + SuDS)",
+      "description": "ขุดลอกและขยายหน้าตัดจุดคอขวด (+30%) ลด n เป็น 0.022 เพิ่มกำลังสูบ 2 เท่า เพิ่มแก้มลิงชุมชน 25,000 ลบ.ม. และ SuDS ลด CN ลง 8 หน่วย",
+      "params": {
+        "return_period_years": 25,
+        "amc_mode": "AMC_III",
+        "tailwater_offset_m": 0.3,
+        "pipe_blockage_ratio": 0.0,
+        "mannings_n_multiplier": 0.78,
+        "pump_active": true,
+        "pump_multiplier": 2.0,
+        "channel_width_multiplier": 1.30,
+        "suds_cn_reduction": 8,
+        "detention_volume_m3": 25000
+      }
+    }
+  ],
+  "management_measures": {
+    "by_disaster_phase": {
+      "pre_flood": [
+        { "type": "structural", "title_th": "ขุดลอกคลองปลวกแดง คลองกรำ และลำรางสาธารณะก่อนฤดูฝน" },
+        { "type": "structural", "title_th": "ปรับปรุงท่อลอด ทล.3138 และแก้จุดคอขวดเขตชุมชน ม.1–ม.4" },
+        { "type": "structural", "title_th": "พัฒนาแก้มลิงขนาดย่อยและระบบ SuDS (พื้นที่ซึมน้ำ/บ่อหน่วงน้ำโครงการจัดสรร–EEC)" },
+        { "type": "non_structural", "title_th": "จัดทำฐานข้อมูล GIS แผนที่เสี่ยงภัย ควบคุมแนวถอยร่นริมคลอง และซ้อมแผน อปพร." }
+      ],
+      "during_flood": [
+        { "type": "response", "title_th": "เฝ้าระวังเกณฑ์ฝน ศภช. (≥90 มม. เตรียมพร้อม / >150 มม. วิกฤต-CBS)" },
+        { "type": "response", "title_th": "จัดตั้ง กอปภ.อบต.ตาสิทธิ์ ระดมเครื่องสูบน้ำ เปิดคอสะพาน และประสานอ่างฯ หนองปลาไหล–ดอกกราย" },
+        { "type": "response", "title_th": "อพยพกลุ่มเปราะบางไปยังศูนย์พักพิงชั่วคราว และร่วมบริหารจราจร ทล.3138 (HDMS/1586)" }
+      ],
+      "post_flood": [
+        { "type": "recovery", "title_th": "สำรวจความเสียหาย เยียวยาตามระเบียบ มท. และฟื้นฟูสาธารณูปโภค–สุขาภิบาล" },
+        { "type": "build_back_better", "title_th": "ถอดบทเรียน AAR เก็บรอยคราบน้ำสอบเทียบแบบจำลอง และยกระดับโครงสร้างตามหลัก Build Back Better" }
+      ]
+    },
+    "by_horizon": [
+      { "horizon": "เร่งด่วน (0–1 ปี)", "items": ["ขุดลอกคลอง/เปิดทางน้ำ", "ล้างท่อและตะแกรงดักขยะจุดคอขวด", "ติดตั้งมาตรวัดระดับน้ำชุมชนและระบบ EWS–GIS"] },
+      { "horizon": "ระยะกลาง (1–3 ปี)", "items": ["ขยายท่อระบายน้ำ/Box Culvert จุดเสี่ยง", "เพิ่มสถานีสูบ/เครื่องสูบน้ำ", "สร้างแก้มลิงขนาดย่อยและพื้นที่นำร่อง SuDS"] },
+      { "horizon": "ระยะยาว (3–5 ปี+)", "items": ["บูรณาการโครงข่ายระบายน้ำข้ามเขต (ทต.จอมพลเจ้าพระยา–ทล.–ชป.)", "บังคับใช้เกณฑ์พื้นที่ซึมน้ำ/Setback ริมคลองในผังเมือง EEC"] }
+    ]
+  },
+  "workplan_6_months": [
+    { "id": 1, "activity_th": "เริ่มโครงการ / ประชุม / รวบรวมข้อมูลเดิม", "months": [1] },
+    { "id": 2, "activity_th": "สำรวจภาคสนาม (GNSS/หน้าตัดคลอง/ท่อ) และจัดทำฐานข้อมูล GIS", "months": [1, 2] },
+    { "id": 3, "activity_th": "วิเคราะห์ฝน–น้ำท่าและพัฒนาแบบจำลอง (HEC-HMS / SWMM / HEC-RAS)", "months": [2, 3] },
+    { "id": 4, "activity_th": "ปรับเทียบ/ตรวจสอบความถูกต้อง และจำลอง 5 สถานการณ์", "months": [3, 4] },
+    { "id": 5, "activity_th": "วิเคราะห์มาตรการ จัดทำแผนที่เสี่ยง และแผนแม่บท", "months": [4, 5] },
+    { "id": 6, "activity_th": "รับฟังความเห็น / ปรับปรุง / ถ่ายทอดเทคโนโลยี / ส่งมอบ", "months": [5, 6] }
+  ],
+  "deliverables_6": [
+    { "id": 1, "title_th": "ฐานข้อมูล GIS พื้นที่ศึกษา", "format": "GeoPackage / Shapefile / GeoJSON + Metadata" },
+    { "id": 2, "title_th": "รายงานสำรวจและวิเคราะห์สภาพปัจจุบัน", "format": "รายงานฉบับสมบูรณ์ + พิกัดจุดคอขวด/ภาพถ่าย" },
+    { "id": 3, "title_th": "แบบจำลองคณิตศาสตร์", "format": "ไฟล์แบบจำลอง + สมมติฐาน + Calibration/Validation + คู่มือ" },
+    { "id": 4, "title_th": "แผนที่พื้นที่เสี่ยงและผลจำลอง 5 สถานการณ์", "format": "PDF + GIS Layers + Web GIS Dashboard" },
+    { "id": 5, "title_th": "แผนแม่บทป้องกันและบรรเทาน้ำท่วม", "format": "รายการโครงการเร่งด่วน–กลาง–ยาว + กรอบงบประมาณเบื้องต้น" },
+    { "id": 6, "title_th": "การถ่ายทอดเทคโนโลยี", "format": "อบรมเจ้าหน้าที่ อบต.ตาสิทธิ์ + คู่มือใช้งานเครื่องมือ GIS" }
+  ],
+  "risks_and_limitations_4": [
+    {
+      "id": 1,
+      "risk_th": "ข้อมูลระดับ/ขนาดท่อและหน้าตัดคลองไม่ครบถ้วน",
+      "mitigation_th": "สำรวจเพิ่มเติมในจุดวิกฤตและระบุสมมติฐาน (Demo/Placeholder) ชัดเจนในแบบจำลอง"
+    },
+    {
+      "id": 2,
+      "risk_th": "ข้อมูลเหตุการณ์น้ำท่วมสำหรับปรับเทียบมีจำกัด",
+      "mitigation_th": "ใช้หลักฐานหลายแหล่ง (รอยคราบน้ำ ภาพถ่าย บันทึกสูบน้ำ สัมภาษณ์ชุมชน) พร้อมรายงานความไม่แน่นอน"
+    },
+    {
+      "id": 3,
+      "risk_th": "ระบบระบายน้ำมีหน่วยงานรับผิดชอบหลายระดับ",
+      "mitigation_th": "ตั้งคณะทำงานร่วม (อบต.ตาสิทธิ์–ทต.จอมพลเจ้าพระยา–ทล.–ชป.) และทำแผนผังจุดเชื่อมต่อการไหล"
+    },
+    {
+      "id": 4,
+      "risk_th": "ความแม่นยำขึ้นกับความละเอียด DEM และข้อมูลฝน",
+      "mitigation_th": "กำหนดความละเอียดให้เหมาะกับสภาพพื้นที่ และห้ามใช้ผลจำลองแทนการสำรวจตรวจสอบภาคสนามจริง"
+    }
+  ],
+  "references": [
+    { "id": "saaty1980", "citation": "Saaty, T. L. (1980). The Analytic Hierarchy Process. McGraw-Hill." },
+    { "id": "usda1986", "citation": "USDA-NRCS (1986). Urban Hydrology for Small Watersheds, TR-55." },
+    { "id": "chow1959", "citation": "Chow, V. T. (1959). Open-Channel Hydraulics. McGraw-Hill." },
+    { "id": "chow1988", "citation": "Chow, V. T., Maidment, D. R., & Mays, L. W. (1988). Applied Hydrology. McGraw-Hill." },
+    { "id": "moriasi2007", "citation": "Moriasi, D. N., et al. (2007). Model evaluation guidelines for systematic quantification of accuracy in watershed simulations. Trans. ASABE, 50(3), 885-900." },
+    { "id": "kazakis2015", "citation": "Kazakis, N., Kougias, I., & Patsialis, T. (2015). Science of the Total Environment, 538, 555-563." },
+    { "id": "danumah2016", "citation": "Danumah, J. H., et al. (2016). Geoenvironmental Disasters, 3(1), 10." },
+    { "id": "vojtek2019", "citation": "Vojtek, M., & Vojteková, J. (2019). Water, 11(2), 364." },
+    { "id": "pattanasri2022", "citation": "Pattanasri, S., & Srivanit, M. (2022). Sensitive Urban Form Indicators of Flood Susceptible Prediction in Pattaya. Thammasat University." },
+    { "id": "araveeporn2024", "citation": "Araveeporn, A. (2024). Modelling GEV Distribution of Rainfall Volume in Eastern Thailand Provinces. Journal of KMUTNB." },
+    { "id": "rid_idf", "citation": "กรมชลประทาน. ความสัมพันธ์ระหว่างความเข้มฝน-ช่วงเวลา-ความถี่ฝน (สถานี Z.4, Z.15 อ.ปลวกแดง จ.ระยอง) และข้อมูลอ่างฯ หนองปลาไหล–ดอกกราย." },
+    { "id": "ddpm_plan", "citation": "กรมป้องกันและบรรเทาสาธารณภัย. แผนการป้องกันและบรรเทาสาธารณภัยแห่งชาติ พ.ศ. 2564–2570 และเกณฑ์เตือนภัย ศภช." }
+  ]
+}

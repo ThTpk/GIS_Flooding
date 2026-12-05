@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบ GIS และแบบจำลองน้ำท่วม อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>ระบบ GIS วิเคราะห์จุดเสี่ยงน้ำท่วมและคาดการณ์การไหลของน้ำ — อบต.ตาสิทธิ์</h1>
+      <div class="subtitle">อ.ปลวกแดง จ.ระยอง (ม.1–ม.4 นอกเขต ทต.จอมพลเจ้าพระยา | ประชากร ~10,116 คน) | ลุ่มน้ำชายฝั่งทะเลตะวันออก</div>
+    </div>
+    <div class="topbar-right">
+      <div class="role-switcher" role="group" aria-label="สลับบทบาทผู้ใช้งาน">
+        <button class="role-btn active" data-role="official" type="button">เจ้าหน้าที่ อบต.</button>
+        <button class="role-btn" data-role="citizen" type="button">ประชาชน</button>
+      </div>
+      <div id="overall-risk-badge" class="overall-badge" style="background:#64748b;">กำลังคำนวณ...</div>
+    </div>
+  </header>
+
+  <div id="data-status-banner" class="status-banner">
+    <strong>ความโปร่งใสของข้อมูล:</strong> 9 พิกัดอ้างอิงจริง (อบต.ตาสิทธิ์, ม.1–ม.4, ทต.จอมพลฯ, ภูระฆัง, อ่างฯ หนองปลาไหล 163.75/205.85 MCM, อ่างฯ ดอกกราย 79.41/82.0 MCM), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959) และเกณฑ์ ศภช. เป็นข้อมูลจริง | ส่วนแนวคลองสังเขป ลุ่มน้ำย่อยสาธิต และสัมประสิทธิ์ IDF ทดลอง แสดงกำกับเป็น <span class="badge-demo">ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK</span>
+  </div>
+
+  <main class="workspace">
+    <!-- คอลัมน์ซ้าย: แบบจำลอง 5 สถานการณ์ & สมการ -->
+    <section class="panel" aria-label="แผงควบคุมแบบจำลองคณิตศาสตร์">
+      <h2>1. แบบจำลอง 5 สถานการณ์ (ข้อ 6.1)</h2>
+
+      <div class="control-group">
+        <label for="input-scenario-mode">เลือกสถานการณ์จำลอง</label>
+        <select id="input-scenario-mode">
+          <option value="S1_baseline">S1: สถานการณ์ฐาน (Baseline)</option>
+          <option value="S2_rainfall_extremes" selected>S2: ฝนออกแบบ (Rainfall 2–100 ปี)</option>
+          <option value="S3_tailwater_high">S3: น้ำปลายทางคลองปลวกแดงสูง (Tailwater)</option>
+          <option value="S4_system_failure">S4: ระบบขัดข้อง (ท่อตัน/ปั๊มดับ)</option>
+          <option value="S5_mitigation_integrated">S5: มาตรการผสมผสาน (SuDS/แก้มลิง/แก้คอขวด)</option>
+        </select>
+        <div id="scenario-desc" class="scenario-desc"></div>
+      </div>
+
+      <div class="control-group">
+        <label for="input-return-period">คาบอุบัติซ้ำฝน (Sherman IDF สาธิต)</label>
+        <select id="input-return-period">
+          <option value="2">2 ปี (ฝน 24 ชม. ~128 มม.)</option>
+          <option value="5">5 ปี (ฝน 24 ชม. ~151 มม.)</option>
+          <option value="10">10 ปี (ฝน 24 ชม. ~171 มม.)</option>
+          <option value="25" selected>25 ปี (ฝน 24 ชม. ~201.7 มม.)</option>
+          <option value="50">50 ปี (ฝน 24 ชม. ~228.5 มม.)</option>
+          <option value="100">100 ปี (ฝน 24 ชม. ~258.9 มม.)</option>
+        </select>
+        <div class="inline-check tech-only">
+          <input id="input-custom-rain-toggle" type="checkbox" />
+          <label for="input-custom-rain-toggle" style="margin:0;font-weight:400;">กำหนดฝน 24 ชม. เอง (เทียบเกณฑ์ ศภช. 90 / &gt;150 มม.)</label>
+        </div>
+        <input id="input-custom-rain-24h" class="tech-only" type="number" min="10" max="400" value="95" disabled style="margin-top:4px;" />
+      </div>
+
+      <div class="control-group">
+        <label for="input-duration">ช่วงเวลาฝนตกหนัก <span id="val-duration">3 ชม.</span></label>
+        <input id="input-duration" type="range" min="1" max="24" step="0.5" value="3" />
+      </div>
+
+      <div class="control-group">
+        <label for="input-blockage">ท่อ/ตะแกรงอุดตัน <span id="val-blockage">0%</span></label>
+        <input id="input-blockage" type="range" min="0" max="75" step="5" value="0" />
+      </div>
+
+      <div class="control-group tech-only">
+        <label for="input-mannings-mult">ตัวคูณความขรุขระ Manning's n <span id="val-mannings-mult">1.00x</span></label>
+        <input id="input-mannings-mult" type="range" min="0.7" max="1.8" step="0.05" value="1.0" />
+      </div>
+
+      <div class="control-group tech-only">
+        <label for="input-tailwater">ระดับน้ำปลายทางเพิ่ม (Backwater) <span id="val-tailwater">+0.3 ม.</span></label>
+        <input id="input-tailwater" type="range" min="0" max="2.0" step="0.1" value="0.3" />
+      </div>
+
+      <div class="control-group tech-only">
+        <label for="input-amc">สภาพความชื้นดินเริ่มต้น (AMC)</label>
+        <select id="input-amc">
+          <option value="AMC_I">AMC I — ดินแห้ง</option>
+          <option value="AMC_II">AMC II — ชื้นปกติ</option>
+          <option value="AMC_III" selected>AMC III — ดินอิ่มน้ำ (ก.ย.–ต.ค.)</option>
+        </select>
+      </div>
+
+      <div class="control-group tech-only">
+        <label for="input-pump-mult">กำลังเครื่องสูบน้ำ <span id="val-pump-mult">1.0x</span></label>
+        <input id="input-pump-mult" type="range" min="0" max="3.0" step="0.5" value="1.0" />
+      </div>
+
+      <div class="control-group tech-only">
+        <label for="input-suds">มาตรการ SuDS (ลด CN) <span id="val-suds">-0 CN</span></label>
+        <input id="input-suds" type="range" min="0" max="12" step="1" value="0" />
+      </div>
+
+      <div class="control-group tech-only">
+        <label for="input-detention">แก้มลิงย่อยหน่วงน้ำ <span id="val-detention">0 พัน ลบ.ม.</span></label>
+        <input id="input-detention" type="range" min="0" max="50000" step="5000" value="0" />
+      </div>
+
+      <div id="ews-pill" class="ews-pill">ศภช.: กำลังประเมิน...</div>
+      <div id="baseline-delta-bar" class="baseline-delta-bar">เทียบฐาน S1: -</div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">อัตราไหลสูงสุดรวม (Rational Qp)</div>
+          <div class="kpi-val" id="kpi-peak-q">-</div>
+          <div class="kpi-sub" id="kpi-capacity-q">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">น้ำท่าเฉลี่ย (SCS-CN)</div>
+          <div class="kpi-val" id="kpi-runoff">-</div>
+          <div class="kpi-sub" id="kpi-rainfall-total">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ความเร็วคลอง (Manning)</div>
+          <div class="kpi-val" id="kpi-velocity">-</div>
+          <div class="kpi-sub" id="kpi-manning-n">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">เวลาไหลถึงจุดรวมน้ำ (Kirpich Tc)</div>
+          <div class="kpi-val" id="kpi-tc">-</div>
+          <div class="kpi-sub" id="kpi-tc-hours">-</div>
+        </div>
+      </div>
+
+      <div id="wmo-climate-note" class="wmo-note"></div>
+
+      <div style="margin-top:8px;">
+        <div class="kpi-label" style="margin-bottom:4px;font-weight:600;">กราฟอัตราการไหล (Hydrograph เทียบความจุระบายรวม)</div>
+        <svg id="hydrograph-svg" aria-label="กราฟอัตราการไหล"></svg>
+      </div>
+    </section>
+
+    <!-- คอลัมน์กลาง: แผนที่ GIS พิกัดจริง 9 จุด + AHP FSI 5 ระดับ -->
+    <section class="panel" aria-label="แผนที่ GIS เชิงโต้ตอบ">
+      <h2>2. แผนที่วิเคราะห์จุดเสี่ยง AHP 7 ปัจจัย (CR = 0.01136)</h2>
+
+      <div class="map-toolbar">
+        <div class="layer-toggles">
+          <label><input type="checkbox" data-layer="flood_risk_heatmap" checked /> แผนที่ FSI (5 ระดับ)</label>
+          <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (ม.1–ม.4/อบต.)</label>
+          <label><input type="checkbox" data-layer="reservoir_ref" checked /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
+          <label><input type="checkbox" data-layer="canal_flow" checked /> คลองสังเขป/ทล.3138/D8</label>
+          <label><input type="checkbox" data-layer="dem_slope" /> DEM/ความชัน (สาธิต)</label>
+          <label><input type="checkbox" data-layer="land_use" /> LULC (สาธิต)</label>
+          <label><input type="checkbox" data-layer="twi_layer" /> ดัชนี TWI</label>
+        </div>
+        <div class="zoom-controls">
+          <button id="btn-zoom-in" type="button" title="ซูมเข้า">+</button>
+          <button id="btn-zoom-out" type="button" title="ซูมออก">-</button>
+          <button id="btn-zoom-reset" type="button" title="รีเซ็ตมุมมอง">รีเซ็ต</button>
+        </div>
+      </div>
+
+      <canvas id="gis-canvas"></canvas>
+
+      <div class="map-footer">
+        <div class="legend">
+          <span><i class="dot" style="background:#22c55e"></i>ต่ำมาก</span>
+          <span><i class="dot" style="background:#84cc16"></i>ต่ำ</span>
+          <span><i class="dot" style="background:#eab308"></i>ปานกลาง</span>
+          <span><i class="dot" style="background:#f97316"></i>สูง</span>
+          <span><i class="dot" style="background:#ef4444"></i>สูงมาก</span>
+        </div>
+        <div id="coords-readout">EPSG:4326 | เลื่อนเมาส์หรือคลิกจุดอ้างอิง/กริด</div>
+      </div>
+
+      <div id="feature-inspector" class="inspector-box">
+        <div class="inspector-title">ตัวตรวจดูข้อมูลเชิงพื้นที่ (Feature Inspector)</div>
+        <div class="inspector-note">คลิกที่จุดอ้างอิงจริง 9 จุด (เช่น อบต.ตาสิทธิ์, ม.1–ม.4, อ่างฯ หนองปลาไหล, อ่างฯ ดอกกราย) หรือเซลล์กริดเพื่อดูพิกัด แหล่งที่มา และค่าจำลอง</div>
+      </div>
+    </section>
+
+    <!-- คอลัมน์ขวา: หมู่บ้าน + ศูนย์จัดการ 3 ระยะ / แผนงานและอ้างอิง -->
+    <section class="panel" aria-label="ผลสรุปหมู่บ้าน ศูนย์บริหารจัดการ และข้อมูลโครงการ">
+      <div class="panel-tabs">
+        <button class="panel-tab active" data-tab="risk-action" type="button">ความเสี่ยง & ศูนย์จัดการ</button>
+        <button class="panel-tab" data-tab="governance" type="button">Calibration ผลผลิต แผน & อ้างอิง</button>
+      </div>
+
+      <div id="tab-risk-action">
+        <div id="village-risk-list" class="village-list"></div>
+        <div id="action-center-content"></div>
+      </div>
+
+      <div id="tab-governance" style="display:none;">
+        <div id="governance-panel"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
