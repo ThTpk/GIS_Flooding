@@ -151,6 +151,33 @@ export class TasitGisMap {
       }
     }
 
+    // 1.5 ตรวจสอบเส้นสังเขปคลอง/ทางหลวง (Demo / Schematic Geometry)
+    if (this.layers.canal_flow) {
+      const polylines = this.tasitParams.spatial_reference.demo_schematic_polylines;
+      const lines = [
+        ...polylines.highways.map((h) => ({ ...h, lineKind: 'ทางหลวง (แนวสังเขป)' })),
+        ...polylines.canals.map((c) => ({ ...c, lineKind: 'คลองระบายน้ำ (แนวสังเขป)' }))
+      ];
+      for (const line of lines) {
+        for (let k = 0; k < line.coordinates.length - 1; k++) {
+          const [lat1, lon1] = line.coordinates[k];
+          const [lat2, lon2] = line.coordinates[k + 1];
+          const [x1, y1] = tf.toPixel(lon1, lat1);
+          const [x2, y2] = tf.toPixel(lon2, lat2);
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const len2 = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+          if (Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)) <= 8) {
+            this.selectedFeature = { kind: 'schematic_line', data: line, warning: polylines.warning_th };
+            this._renderInspector();
+            this.render();
+            return;
+          }
+        }
+      }
+    }
+
     // 2. ตรวจสอบเซลล์กริด
     const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
     const col = Math.floor(((lng - min_lng) / (max_lng - min_lng)) * this.grid.cols);
@@ -166,6 +193,19 @@ export class TasitGisMap {
 
   _renderInspector() {
     if (!this.inspectorEl || !this.selectedFeature) return;
+
+    if (this.selectedFeature.kind === 'schematic_line') {
+      const { data: line, warning } = this.selectedFeature;
+      this.inspectorEl.innerHTML = `
+        <div class="inspector-title">${line.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
+        <div class="inspector-meta">
+          <span>ประเภท: <strong>${line.lineKind}</strong></span>
+          <span>แหล่งที่มา: <strong>แนวสังเขปสาธิต (Agent 1) — ${line.role || 'โครงข่ายคลองจำลอง'}</strong></span>
+        </div>
+        <p class="inspector-note">${warning}</p>
+      `;
+      return;
+    }
 
     if (this.selectedFeature.kind === 'verified_point') {
       const pt = this.selectedFeature.data;
@@ -190,7 +230,7 @@ export class TasitGisMap {
           <span>พิกัด: <strong>${pt.lat.toFixed(5)}°N, ${pt.lon.toFixed(5)}°E</strong></span>
           ${extraHtml}
         </div>
-        <p class="inspector-note">${pt.address || pt.notes || ''} — แหล่งที่มา: ${pt.source}</p>
+        <p class="inspector-note">${pt.address || pt.notes || ''} | <strong>แหล่งอ้างอิง:</strong> ${pt.source}</p>
       `;
       return;
     }
@@ -198,7 +238,7 @@ export class TasitGisMap {
     const { data: cell, village } = this.selectedFeature;
     const lulcItem = this.tasitParams.hydrology_and_hydraulics.scs_cn_table_tr55.classes.find((c) => c.id === cell.lulcClass);
     this.inspectorEl.innerHTML = `
-      <div class="inspector-title">กริดวิเคราะห์ (${cell.lat.toFixed(4)}°N, ${cell.lng.toFixed(4)}°E) — ${village ? village.name : 'พื้นที่ลุ่มน้ำ'} <span class="badge-demo">กริด DEM/โซนสาธิต</span></div>
+      <div class="inspector-title">กริดวิเคราะห์ (${cell.lat.toFixed(4)}°N, ${cell.lng.toFixed(4)}°E) — ${village ? village.name : 'พื้นที่ลุ่มน้ำ'} <span class="badge-demo">Demo / Schematic Grid</span></div>
       <div class="inspector-meta">
         <span>FSI (AHP): <strong style="color:${cell.fsiClass?.color}">${cell.fsiScore?.toFixed(2)} (${cell.fsiClass?.label_th})</strong></span>
         <span>ความลาดชัน: <strong>${cell.slopePct.toFixed(2)}%</strong></span>
@@ -207,6 +247,7 @@ export class TasitGisMap {
         <span>น้ำท่า SCS-CN: <strong>${cell.runoffMm.toFixed(1)} มม.</strong></span>
         <span>ลึกสะสมจำลอง: <strong>${(cell.depthEstM * 100).toFixed(0)} ซม.</strong></span>
       </div>
+      <p class="inspector-note"><strong>แหล่งอ้างอิงสมการ:</strong> AHP 7 ปัจจัย CR=0.01136 (Saaty 1980; Kazakis et al. 2015; Vojtek &amp; Vojteková 2019), SCS-CN (USDA TR-55 1986), DEM/ขอบเขตกริดเป็นโครงสร้างสาธิตจนกว่าจะสำรวจ GNSS/RTK</p>
     `;
   }
 

@@ -1,6 +1,6 @@
 /**
  * simulationPanel.js
- * แสดงผล KPI, ช่วงความไม่แน่นอน, เทียบ Baseline, เกณฑ์ ศภช., Calibration Metrics, ผลผลิต 6 รายการ, แผน 6 เดือน, ข้อจำกัด 4 ด้าน และอ้างอิง 12 รายการ
+ * แสดงผล KPI พร้อมแหล่งอ้างอิงกำกับทุกการ์ด, หมู่บ้าน, เกณฑ์ ศภช., Calibration, ผลผลิต 6 รายการ, แผน 6 เดือน, ข้อจำกัด 4 ด้าน และอ้างอิงครบถ้วน
  */
 
 export function renderHydrographSvg(svgEl, hydrograph, capacityM3s) {
@@ -41,12 +41,13 @@ export function renderHydrographSvg(svgEl, hydrograph, capacityM3s) {
 export function renderSimulationOutputs(elements, simState, baselineState, tasitParams) {
   const { rainfall, basin, ahp } = simState;
   const unc = basin.uncertainty;
+  const ptById = Object.fromEntries(tasitParams.spatial_reference.verified_points.map((p) => [p.id, p]));
 
   elements.kpiPeakQ.textContent = `${basin.totalPeakQ.toFixed(1)} m³/s`;
   elements.kpiCapacityQ.textContent = `ความจุ ${basin.totalCapQ.toFixed(1)} [${unc.capacityBandCms[0].toFixed(1)}–${unc.capacityBandCms[1].toFixed(1)}] m³/s`;
 
   elements.kpiRunoff.textContent = `${basin.avgRunoffMm.toFixed(1)} มม.`;
-  elements.kpiRainfallTotal.textContent = `ช่วง CN±5: [${unc.runoffBandMm[0].toFixed(1)}–${unc.runoffBandMm[1].toFixed(1)}] | 24ชม. ${rainfall.rain24hMm.toFixed(0)} มม.`;
+  elements.kpiRainfallTotal.textContent = `CN±5: [${unc.runoffBandMm[0].toFixed(1)}–${unc.runoffBandMm[1].toFixed(1)}] | 24ชม. ${rainfall.rain24hMm.toFixed(0)} มม.`;
 
   elements.kpiVelocity.textContent = `${basin.avgVelocityMs.toFixed(2)} ม./วินาที`;
   elements.kpiManningN.textContent = `น้ำล้นสุทธิ ${(basin.totalOverflowM3 / 1000).toFixed(1)} พัน ลบ.ม.`;
@@ -54,9 +55,8 @@ export function renderSimulationOutputs(elements, simState, baselineState, tasit
   elements.kpiTc.textContent = `${basin.maxTcMin.toFixed(0)} นาที`;
   elements.kpiTcHours.textContent = `(${(basin.maxTcMin / 60).toFixed(2)} ชม. | ศภช. ${rainfall.ews.name_th})`;
 
-  // แถบแจ้งเตือนเกณฑ์ ศภช. และเทียบ Baseline
   if (elements.ewsPill) {
-    elements.ewsPill.textContent = `ศภช. (${rainfall.rain24hMm.toFixed(0)} มม./24ชม.): ${rainfall.ews.name_th}`;
+    elements.ewsPill.innerHTML = `ศภช. (${rainfall.rain24hMm.toFixed(0)} มม./24ชม.): ${rainfall.ews.name_th} — อ้างอิง thaiwater.net`;
     elements.ewsPill.style.backgroundColor = rainfall.ews.color;
   }
 
@@ -77,28 +77,49 @@ export function renderSimulationOutputs(elements, simState, baselineState, tasit
   elements.overallBadge.textContent = `FSI ${ahp.overallFsi.toFixed(2)} — ${ahp.overallClass.label_th}`;
   elements.overallBadge.style.backgroundColor = ahp.overallClass.color;
 
-  // การ์ด 4 หมู่บ้าน
-  elements.villageList.innerHTML = ahp.villageSummaries.map((v) => `
-    <div class="village-card" style="border-left: 4px solid ${v.fsiClass.color}">
-      <div class="village-card-top">
-        <span class="village-name">${v.name}</span>
-        <span class="risk-pill" style="background:${v.fsiClass.color}">${v.fsiClass.label_th} (${v.fsiScore.toFixed(2)})</span>
+  elements.villageList.innerHTML = ahp.villageSummaries.map((v) => {
+    const src = ptById[v.id]?.source || '-';
+    return `
+      <div class="village-card" style="border-left: 4px solid ${v.fsiClass.color}">
+        <div class="village-card-top">
+          <span class="village-name">${v.name}</span>
+          <span class="risk-pill" style="background:${v.fsiClass.color}">${v.fsiClass.label_th} (${v.fsiScore.toFixed(2)})</span>
+        </div>
+        <div class="village-metrics">
+          <span>Qp: <strong>${v.zoneHydro.peakQpCms.toFixed(1)}</strong> / Cap: <strong>${v.zoneHydro.channel.totalCapCms.toFixed(1)}</strong> m³/s</span>
+          <span>น้ำท่า: <strong>${v.zoneHydro.scs.runoffMm.toFixed(1)} มม.</strong></span>
+          <span>ลึกจำลอง: <strong>${(v.maxDepthEstM * 100).toFixed(0)} ซม.</strong></span>
+        </div>
+        <div class="citation-line">พิกัดอ้างอิง: ${src} | โซนพื้นที่/หน้าตัดคลอง: สาธิต (Demo Sub-catchment)</div>
       </div>
-      <div class="village-metrics">
-        <span>Qp: <strong>${v.zoneHydro.peakQpCms.toFixed(1)}</strong> / Cap: <strong>${v.zoneHydro.channel.totalCapCms.toFixed(1)}</strong> m³/s</span>
-        <span>น้ำท่า: <strong>${v.zoneHydro.scs.runoffMm.toFixed(1)} มม.</strong></span>
-        <span>ลึกจำลอง: <strong>${(v.maxDepthEstM * 100).toFixed(0)} ซม.</strong></span>
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   renderHydrographSvg(elements.hydrographSvg, basin.hydrograph, basin.totalCapQ);
 
-  // แสดงข้อมูล WMO ระยอง
   if (elements.wmoNoteEl && tasitParams) {
     const wmo = tasitParams.rainfall_and_idf_rayong.wmo_climate_normals_1991_2020;
-    elements.wmoNoteEl.textContent = `ข้อมูลจริง WMO ระยอง (1991–2020): ฝนเฉลี่ย ${wmo.annual_total_mm} มม./ปี (ชุกสุด ก.ย. ${wmo.wettest_month.mm} มม., แล้งสุด ธ.ค. ${wmo.driest_month.mm} มม.)`;
+    const freq = tasitParams.rainfall_and_idf_rayong.frequency_distribution_research;
+    elements.wmoNoteEl.innerHTML = `
+      <strong>อ้างอิงฝนระยอง:</strong> ${wmo.source} — เฉลี่ย ${wmo.annual_total_mm} มม./ปี (ก.ย. ${wmo.wettest_month.mm} มม., ธ.ค. ${wmo.driest_month.mm} มม.) | การแจกแจง Gumbel: ${freq.source}
+    `;
   }
+}
+
+export function renderVerifiedPointsSources(containerEl, tasitParams) {
+  if (!containerEl || !tasitParams) return;
+  const rows = tasitParams.spatial_reference.verified_points.map((pt) => `
+    <li>
+      <strong>${pt.name_th}</strong> (${pt.lat.toFixed(5)}°N, ${pt.lon.toFixed(5)}°E) —
+      <span class="muted">แหล่งที่มา: ${pt.source}</span>
+    </li>
+  `).join('');
+
+  containerEl.innerHTML = `
+    <summary>แหล่งอ้างอิงพิกัดจริง 9 จุด และเส้นสังเขปสาธิต (คลิกเพื่อดูรายละเอียด)</summary>
+    <ul class="gov-list" style="margin-top:6px;">${rows}</ul>
+    <div class="citation-line" style="margin-top:4px;"><strong>แนวคลองปลวกแดง–คลองกรำ และ ทล.3138:</strong> Demo / Schematic Geometry (${tasitParams.spatial_reference.demo_schematic_polylines.warning_th})</div>
+  `;
 }
 
 export function renderGovernancePanel(containerEl, tasitParams) {
@@ -132,11 +153,24 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     <li><strong>${r.risk_th}:</strong> ${r.mitigation_th}</li>
   `).join('');
 
-  const refHtml = tasitParams.references.map((ref) => `<li>${ref.citation}</li>`).join('');
+  const agencyRefs = [
+    'กรมป้องกันและบรรเทาสาธารณภัย (ปภ.). (2565). แผนการป้องกันและบรรเทาสาธารณภัยแห่งชาติ พ.ศ. 2564–2570 และ พระราชบัญญัติป้องกันและบรรเทาสาธารณภัย พ.ศ. 2550.',
+    'ศูนย์เตือนภัยพิบัติแห่งชาติ (ศภช.) และสถาบันสารสนเทศทรัพยากรน้ำ (สสน.). เกณฑ์ฝนสะสม 24 ชม. (90 / >150 มม.) และระบบ CBS — <a href="https://www.thaiwater.net" target="_blank" rel="noopener noreferrer">https://www.thaiwater.net</a>',
+    'กรมชลประทาน (โครงการชลประทานระยอง) / ONWR / อบจ.ระยอง. ข้อมูลอ่างเก็บน้ำหนองปลาไหล และอ่างเก็บน้ำดอกกราย — <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">https://www.rid.go.th</a>',
+    'กรมทางหลวง. ระบบบริหารจัดการภัยพิบัติกรมทางหลวง (HDMS) และทางหลวงหมายเลข 3138 — <a href="https://hdms.doh.go.th" target="_blank" rel="noopener noreferrer">https://hdms.doh.go.th</a>',
+    'ฐานข้อมูลพิกัดสถานที่ราชการและชุมชนท้องถิ่น: yellowpages.co.th (อบต.ตาสิทธิ์), watthaifinder.com (วัดคลองกรำ ม.1), noplink.com (ม.2, ม.4), moph.go.th / healthserv.net (รพ.สต.หนองค้างคาว ม.3), Wikipedia (ทต.จอมพลเจ้าพระยา), และ rayongtouristpolice.com (สถิติประชากร ต.ตาสิทธิ์ ~10,116 คน).',
+    'แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.'
+  ];
+
+  const refHtml = [
+    ...tasitParams.references.map((ref) => `<li>${ref.citation}</li>`),
+    ...agencyRefs.map((text) => `<li>${text}</li>`)
+  ].join('');
 
   containerEl.innerHTML = `
     <div class="gov-section">
       <h3>กรอบเชื่อมโยง 5 ขั้น & เกณฑ์ Calibration/Validation</h3>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: Moriasi et al. (2007), Trans. ASABE, 50(3), 885–900 &amp; แม่แบบวิธีการศึกษา สจล.</div>
       <div class="muted" style="font-size:0.74rem;margin-bottom:6px;">${tasitParams.model_chain_config.pipeline_steps.join(' → ')}</div>
       <table class="gantt-table" style="margin-bottom:6px;">
         <thead><tr><th>ตัวชี้วัด</th><th>เกณฑ์มาตรฐาน (Moriasi et al., 2007)</th></tr></thead>
@@ -147,6 +181,7 @@ export function renderGovernancePanel(containerEl, tasitParams) {
 
     <div class="gov-section">
       <h3>น้ำหนัก AHP 7 ปัจจัย (CR = ${ahp.consistency.cr} &lt; 0.10) <span class="badge-demo">Baseline วรรณกรรม</span></h3>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: Saaty (1980); Kazakis et al. (2015); Danumah et al. (2016); Vojtek &amp; Vojteková (2019); Pattanasri &amp; Srivanit (2022)</div>
       <table class="gantt-table">
         <thead><tr><th>ปัจจัย</th><th>น้ำหนัก</th></tr></thead>
         <tbody>${ahpRows}</tbody>
@@ -155,16 +190,19 @@ export function renderGovernancePanel(containerEl, tasitParams) {
 
     <div class="gov-section">
       <h3>กรอบแผนปฏิบัติการ 3 ระยะ (เร่งด่วน / กลาง / ยาว)</h3>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: พ.ร.บ. ปภ. 2550, แผน ปภ.แห่งชาติ 2564–2570, แม่แบบ สจล. (SuDS/แก้มลิง)</div>
       ${horizonHtml}
     </div>
 
     <div class="gov-section">
       <h3>ผลผลิตหลัก 6 รายการ (Deliverables)</h3>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: กรอบผลผลิตข้อ 7 ของแม่แบบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์</div>
       <ul class="gov-list">${delivHtml}</ul>
     </div>
 
     <div class="gov-section">
       <h3>แผนดำเนินงาน 6 เดือน (ด.1–ด.6)</h3>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: กรอบแผนงานข้อ 8 ของแม่แบบวิธีการศึกษา สจล.</div>
       <table class="gantt-table">
         <thead><tr><th>กิจกรรม</th><th>ด.1</th><th>ด.2</th><th>ด.3</th><th>ด.4</th><th>ด.5</th><th>ด.6</th></tr></thead>
         <tbody>${workplanRows}</tbody>
@@ -173,11 +211,12 @@ export function renderGovernancePanel(containerEl, tasitParams) {
 
     <div class="gov-section gov-warning">
       <h3>ความเสี่ยงและข้อจำกัด 4 ด้าน (ข้อ 11)</h3>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: แม่แบบข้อ 11 &amp; แนวทางจัดการความเสี่ยงภาคสนาม อบต.ตาสิทธิ์</div>
       <ul class="gov-list">${riskHtml}</ul>
     </div>
 
     <div class="gov-section">
-      <h3>รายการอ้างอิงวิชาการและหน่วยงาน (${tasitParams.references.length} รายการ)</h3>
+      <h3>รายการอ้างอิงวิชาการ หน่วยงาน และกฎหมายครบถ้วน (${tasitParams.references.length + agencyRefs.length} รายการ)</h3>
       <ol class="gov-list">${refHtml}</ol>
     </div>
   `;

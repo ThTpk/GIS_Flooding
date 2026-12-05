@@ -1,6 +1,6 @@
 /**
  * actionCenter.js
- * ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ เชื่อมโยงเกณฑ์เตือนภัย ศภช. และมุมมอง เจ้าหน้าที่ อบต./ประชาชน
+ * ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ เชื่อมโยงเกณฑ์เตือนภัย ศภช. และแสดงแหล่งอ้างอิงทุกส่วน
  */
 
 export class FloodActionCenter {
@@ -42,6 +42,7 @@ export class FloodActionCenter {
             <span>${phase.title}</span>
             ${isHighlighted ? '<span class="phase-tag">แนะนำปฏิบัติตามเกณฑ์ปัจจุบัน</span>' : ''}
           </div>
+          <div class="citation-line">อ้างอิง: ${phase.source}</div>
           <div class="checklist-group">${tasksHtml}</div>
         </div>
       `;
@@ -51,7 +52,8 @@ export class FloodActionCenter {
       <div class="action-banner" style="border-left: 5px solid ${ews.color}">
         <div class="action-banner-title">${banner.title}</div>
         <div class="action-banner-summary">${banner.summary}</div>
-        <div class="action-role-note">มุมมอง: <strong>${isOfficial ? 'เจ้าหน้าที่ อบต.ตาสิทธิ์ (กอปภ.อบต.)' : 'ประชาชน ต.ตาสิทธิ์'}</strong> | แหล่งอ้างอิง: พ.ร.บ. ปภ. 2550 & ศภช.</div>
+        <div class="action-role-note">มุมมอง: <strong>${isOfficial ? 'เจ้าหน้าที่ อบต.ตาสิทธิ์ (กอปภ.อบต.)' : 'ประชาชน ต.ตาสิทธิ์'}</strong></div>
+        <div class="citation-line">อ้างอิง: ${banner.source} | <a href="https://www.thaiwater.net" target="_blank" rel="noopener noreferrer">ศภช./สสน.</a> • <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">กรมชลประทาน</a> • <a href="https://hdms.doh.go.th" target="_blank" rel="noopener noreferrer">ทล. HDMS</a></div>
       </div>
       <div class="phases-list">${phasesHtml}</div>
     `;

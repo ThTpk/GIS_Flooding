@@ -3,30 +3,39 @@
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-ThTpk%2FGIS__Flooding-0369a1)](https://github.com/ThTpk/GIS_Flooding)
 
-เว็บแอปพลิเคชันระบบสารสนเทศภูมิศาสตร์ (GIS) และแบบจำลองคณิตศาสตร์เชิงโต้ตอบสำหรับพื้นที่ **องค์การบริหารส่วนตำบลตาสิทธิ์ (อบต.ตาสิทธิ์)** อำเภอปลวกแดง จังหวัดระยอง (ม.1 บ้านคลองกรำ, ม.2 บ้านเขาระฆัง, ม.3 บ้านหนองค้างคาว นอกเขต ทต.จอมพลเจ้าพระยา, ม.4 บ้านเนินสำราญ) ในเขตลุ่มน้ำชายฝั่งทะเลตะวันออก
+เว็บแอปพลิเคชันระบบสารสนเทศภูมิศาสตร์ (GIS) และแบบจำลองคณิตศาสตร์เชิงโต้ตอบสำหรับพื้นที่ **องค์การบริหารส่วนตำบลตาสิทธิ์ (อบต.ตาสิทธิ์)** อำเภอปลวกแดง จังหวัดระยอง (ม.1 บ้านคลองกรำ, ม.2 บ้านเขาระฆัง, ม.3 บ้านหนองค้างคาว นอกเขต ทต.จอมพลเจ้าพระยา, ม.4 บ้านเนินสำราญ; ประชากร ~10,116 คน อ้างอิง `rayongtouristpolice.com`) ในเขตลุ่มน้ำชายฝั่งทะเลตะวันออก
 
 ---
 
-## 1. ขอบเขตระบบและแบบจำลองทางคณิตศาสตร์ (Mathematical Models & Features)
+## 1. ขอบเขตระบบและแบบจำลองทางคณิตศาสตร์ (Mathematical Models & Inline Sources)
 
 - **แผนที่ GIS เชิงโต้ตอบ (`js/ui/gisMap.js`):**
-  - แสดงพิกัดอ้างอิงจริง **9 จุด (EPSG:4326)** ได้แก่ สำนักงาน อบต.ตาสิทธิ์, ม.1–ม.4, ทต.จอมพลเจ้าพระยา, สำนักสงฆ์ภูระฆัง ม.2, **อ่างเก็บน้ำหนองปลาไหล** (163.75 / 205.85 MCM) และ **อ่างเก็บน้ำดอกกราย** (79.41 / 82.0 MCM, Spillway 340 m³/s)
-  - แสดงแนวคลองปลวกแดง–คลองกรำ ทล.3138 (แนวสังเขปสาธิต), ทิศทางการไหล **D8 Flow Vectors**, ดัชนี **TWI**, และแผนที่ความเสี่ยง **AHP 5 ระดับ**
+  - แสดงพิกัดอ้างอิงจริง **9 จุด (EPSG:4326)** พร้อมแสดงฟิลด์ `source` ใน Feature Inspector และตารางอ้างอิง:
+    - สำนักงาน อบต.ตาสิทธิ์ (`yellowpages.co.th / GPS ท้องถิ่น`)
+    - ม.1 บ้านคลองกรำ (`watthaifinder.com / แผนที่ GPS`)
+    - ม.2 บ้านเขาระฆัง (`noplink.com`), สำนักสงฆ์ภูระฆัง ม.2 (`GPS ท้องถิ่น`)
+    - ม.3 บ้านหนองค้างคาว (`moph.go.th / healthserv.net`), ทต.จอมพลเจ้าพระยา (`Wikipedia`)
+    - ม.4 บ้านเนินสำราญ (`noplink.com`)
+    - อ่างเก็บน้ำหนองปลาไหล — ความจุ 163.75 / 205.85 MCM, รับน้ำ 408 ตร.กม. (`กรมชลประทาน rid.go.th / ONWR`)
+    - อ่างเก็บน้ำดอกกราย — ความจุ 79.41 / 82.0 MCM, Spillway 340 m³/s, รับน้ำ 291 ตร.กม. (`กรมชลประทาน rid.go.th / อบจ.ระยอง`)
+  - แสดงแนวคลองปลวกแดง–คลองกรำ และ ทล.3138 (`Demo / Schematic Geometry`), ทิศทางไหล **D8**, ดัชนี **TWI**, และแผนที่ **FSI 5 ระดับ**
 - **แบบจำลองอุทกวิทยา–ชลศาสตร์ (`js/models/hydrology.js`, `overland2d.js`, `ahpRisk.js`):**
-  - **GIS-MCDA / AHP (7 ปัจจัย, CR = 0.01136 < 0.10):** ระยะห่างลำน้ำ, ความลาดชัน, LULC, TWI ($\ln(A_s/\tan\beta)$), ความหนาแน่นทางน้ำ, ฝน และกลุ่มดิน HSG
-  - **SCS-CN Runoff (USDA TR-55):** ปรับความชื้นดินเริ่มต้น **AMC I / II / III**
-  - **Rational Method & Kirpich $T_c$:** ประเมิน $Q_p$ และเวลาการรวมตัวของน้ำ
-  - **Manning's Equation (Chow, 1959):** หน้าตัดคลองสี่เหลี่ยมคางหมู ท่ออุดตัน แรงดันน้ำท้ายน้ำ (Backwater) และเครื่องสูบน้ำ
-  - **5 สถานการณ์จำลอง (ข้อ 6.1):** `S1` ฐาน (Baseline), `S2` ฝนออกแบบ 2–100 ปี, `S3` น้ำปลายทางสูง (Tailwater), `S4` ระบบขัดข้อง (ท่อตัน/ปั๊มดับ), `S5` มาตรการผสมผสาน (แก้คอขวด + เพิ่มกำลังสูบ + แก้มลิง + **SuDS**) พร้อมเทียบ Delta กับสถานการณ์ฐานและช่วงความไม่แน่นอน (`CN ± 5`, `n ± 15%`)
-- **ระบบบริหารจัดการ 3 ระยะ & กรอบโครงการ (`js/ui/actionCenter.js`, `simulationPanel.js`):**
-  - เชื่อมโยงเกณฑ์แจ้งเตือนล่วงหน้า **ศภช.** (`60–89.9` เฝ้าระวัง / `90–150` แจ้งเตือน / `>150` มม./24 ชม. วิกฤต CBS)
-  - รองรับมุมมอง **เจ้าหน้าที่ อบต.ตาสิทธิ์** และ **ประชาชน** พร้อมแสดงผลผลิต 6 รายการ แผนดำเนินงาน 6 เดือน (ด.1–ด.6) กรอบเร่งด่วน/กลาง/ยาว ความเสี่ยง 4 ด้าน (ข้อ 11) และอ้างอิงวิชาการ 12 รายการ
+  - **GIS-MCDA / AHP (7 ปัจจัย, CR = 0.01136 < 0.10):** Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek & Vojteková (2019), Pattanasri & Srivanit (2022)
+  - **SCS-CN Runoff & AMC I/II/III:** USDA-NRCS Technical Release 55 (TR-55, 1986)
+  - **Rational Method & Kirpich $T_c$:** Chow, Maidment & Mays (1988) และแนวทางกรมทางหลวง/กรมโยธาธิการและผังเมือง
+  - **Manning's Equation (หน้าตัดสี่เหลี่ยมคางหมู/ท่ออุดตัน):** Chow, V. T. (1959) *Open-Channel Hydraulics*
+  - **สถิติฝนระยอง & สมการ IDF:** WMO / กรมอุตุนิยมวิทยา (1991–2020: เฉลี่ย 1,406.7 มม./ปี), Araveeporn (2024) *Journal of KMUTNB*, และรูปสมการ IDF สถานี Z.4/Z.15 อ.ปลวกแดง (กรมชลประทาน — สัมประสิทธิ์เป็นค่าสาธิตภาคตะวันออก)
+  - **5 สถานการณ์จำลอง (ข้อ 6.1) & Calibration:** กรอบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์ (`S1` Baseline, `S2` ฝนออกแบบ 2–100 ปี, `S3` น้ำปลายทางสูง Tailwater, `S4` ระบบขัดข้อง, `S5` มาตรการผสมผสาน SuDS/แก้มลิง/แก้คอขวด/เพิ่มสูบ) พร้อมเทียบ Delta กับสถานการณ์ฐาน, ช่วงความไม่แน่นอน (`CN ± 5`, `n ± 15%`), และเกณฑ์ Calibration (`NSE`, `R²`, `PBIAS`, `RMSE`) ตาม Moriasi et al. (2007)
+- **ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ (`js/ui/actionCenter.js`, `simulationPanel.js`):**
+  - เชื่อมโยงเกณฑ์เตือนภัย **ศภช./สสน.** (`60–89.9` เฝ้าระวัง / `90–150` แจ้งเตือน / `>150` มม./24 ชม. วิกฤต CBS — `https://www.thaiwater.net`)
+  - อ้างอิง **พ.ร.บ. ป้องกันและบรรเทาสาธารณภัย พ.ศ. 2550**, **แผน ปภ.แห่งชาติ พ.ศ. 2564–2570**, **กรมทางหลวง HDMS (`https://hdms.doh.go.th`)**, **กรมชลประทาน (`https://www.rid.go.th`)**
+  - แสดงผลผลิต 6 รายการ แผนดำเนินงาน 6 เดือน (ด.1–ด.6) กรอบเร่งด่วน/กลาง/ยาว และความเสี่ยง 4 ด้าน (ข้อ 11)
 
 ---
 
 ## 2. ความโปร่งใสและข้อจำกัดของข้อมูล (Data Transparency & Limitations)
 
-- **ข้อมูลอ้างอิงจริง:** พิกัด 9 จุดอ้างอิง, ความจุอ่างฯ หนองปลาไหล–ดอกกราย (กรมชลประทาน), สถิติฝน WMO จังหวัดระยอง 1991–2020 (เฉลี่ย 1,406.7 มม./ปี), ตาราง CN (USDA TR-55), Manning's $n$ (Chow 1959) และเกณฑ์เตือนภัย ศภช.
+- **ข้อมูลอ้างอิงจริง:** พิกัด 9 จุดอ้างอิง, ความจุอ่างฯ หนองปลาไหล–ดอกกราย, สถิติฝน WMO ระยอง 1991–2020, ตาราง CN (USDA TR-55), Manning's $n$ (Chow 1959) และเกณฑ์เตือนภัย ศภช.
 - **ข้อมูลสาธิต/สมมติฐาน (`is_demo_parameter` / `is_demo_geometry`):** แนวเส้นคลองสังเขป, ลุ่มน้ำย่อยสาธิต 4 โซน, DEM สังเขป และสัมประสิทธิ์ Sherman IDF ทดลอง เป็นค่าสาธิตตามวรรณกรรมเพื่อใช้ทดสอบระบบจนกว่าจะมีการสำรวจ **GNSS/RTK**, หน้าตัดคลอง/ท่อจริง และขอตาราง IDF ทางการของสถานี Z.4/Z.15 อ.ปลวกแดง จากกรมชลประทาน
 - **ข้อกำหนดสำคัญ:** *ห้ามใช้ผลจำลองจากเว็บแอปพลิเคชันแทนการสำรวจและตรวจสอบภาคสนามจริง*
 
@@ -37,8 +46,9 @@
 ```text
 .
 ├── index.html                  # หน้าเว็บหลัก (GitHub Pages Root Entry)
+├── .nojekyll                   # ป้องกัน Jekyll processing บน GitHub Pages
 ├── ARCHITECTURE_AND_UI.md      # เอกสารสถาปัตยกรรมระบบและสูตรคำนวณ
-├── README.md                   # เอกสารแนะนำโครงการ (TH/EN)
+├── README.md                   # เอกสารแนะนำโครงการและรายการอ้างอิงครบถ้วน
 ├── css/
 │   └── styles.css              # สไตล์หน้าเว็บ
 ├── data/
@@ -56,24 +66,37 @@
 
 ---
 
-## 4. วิธีเปิดใช้งานในเครื่อง (Run Locally)
+## 4. วิธีเปิดใช้งานในเครื่อง (Run Locally) & การเผยแพร่ GitHub Pages
 
-เนื่องจากเว็บใช้ ES Modules และ `fetch('./data/*.json')` กรุณาเปิดผ่าน Local HTTP Server (ไม่เปิดผ่าน `file://` โดยตรง):
+1. เปิดผ่าน Local HTTP Server (ไม่เปิดผ่าน `file://` โดยตรง):
+   ```bash
+   python -m http.server 8080
+   # หรือ npx serve .
+   ```
+   จากนั้นเปิดเบราว์เซอร์ที่ `http://localhost:8080`
+2. **GitHub Pages:** เข้า `https://github.com/ThTpk/GIS_Flooding` → **Settings** → **Pages** → เลือก Branch `main` / `/ (root)` → **Save** เพื่อเผยแพร่ที่ `https://thtpk.github.io/GIS_Flooding/`
 
-```bash
-# วิธีที่ 1: ใช้ Python 3
-python -m http.server 8080
+---
 
-# วิธีที่ 2: ใช้ Node.js
-npx serve .
-```
+## 5. รายการอ้างอิงฉบับสมบูรณ์ (Complete References)
 
-จากนั้นเปิดเบราว์เซอร์ไปที่ `http://localhost:8080`
+### งานวิจัยวิชาการและคู่มือมาตรฐาน (Academic & Technical Standards)
+1. Saaty, T. L. (1980). *The Analytic Hierarchy Process*. McGraw-Hill, New York.
+2. USDA-NRCS (SCS). (1986). *Urban Hydrology for Small Watersheds*, TR-55. U.S. Department of Agriculture.
+3. Chow, V. T. (1959). *Open-Channel Hydraulics*. McGraw-Hill, New York.
+4. Chow, V. T., Maidment, D. R., & Mays, L. W. (1988). *Applied Hydrology*. McGraw-Hill, New York.
+5. Moriasi, D. N., et al. (2007). Model evaluation guidelines for systematic quantification of accuracy in watershed simulations. *Transactions of the ASABE*, 50(3), 885–900.
+6. Kazakis, N., Kougias, I., & Patsialis, T. (2015). Assessment of flood hazard areas at a regional scale using an index-based approach and Analytical Hierarchy Process. *Science of the Total Environment*, 538, 555–563.
+7. Danumah, J. H., et al. (2016). Flood risk assessment and mapping in Abidjan district using multi-criteria analysis (AHP) model and geoinformation techniques. *Geoenvironmental Disasters*, 3(1), 10.
+8. Vojtek, M., & Vojteková, J. (2019). Flood Susceptibility Mapping on a National Scale in Slovakia Using the Analytical Hierarchy Process. *Water*, 11(2), 364.
+9. Araveeporn, A. (2024). A Comparison of Modelling Generalized Extreme Value Distribution of Rainfall Volume in Eastern Thailand Provinces. *The Journal of King Mongkut's University of Technology North Bangkok* (1993–2022 data).
+10. Pattanasri, S., & Srivanit, M. (2022). *An Analysis of Sensitive Urban Form Indicators of Flood Susceptible Prediction Based on Machine Learning Model in the Coastal City of Pattaya*. Thammasat University.
 
-## 5. การเปิดใช้งาน GitHub Pages (Deploy on GitHub Pages)
-
-1. เข้าไปที่คลัง `https://github.com/ThTpk/GIS_Flooding` → **Settings** → **Pages**
-2. ในหัวข้อ **Build and deployment**:
-   - **Source:** เลือก `Deploy from a branch`
-   - **Branch:** เลือก `main` และโฟลเดอร์ `/ (root)` แล้วกด **Save**
-3. รอสักครู่ เว็บจะเผยแพร่อัตโนมัติที่ `https://thtpk.github.io/GIS_Flooding/`
+### หน่วยงานราชการ กฎหมาย และฐานข้อมูลพื้นที่ (Thai Agencies, Laws & Field Sources)
+11. World Meteorological Organization (WMO) / กรมอุตุนิยมวิทยา. ข้อมูลภูมิอากาศปกติ จ.ระยอง พ.ศ. 2534–2563 (1991–2020).
+12. กรมชลประทาน (สำนักบริหารจัดการน้ำและอุทกวิทยา / โครงการชลประทานระยอง) และ ONWR / อบจ.ระยอง. โครงการศึกษาความสัมพันธ์ IDF ภาคตะวันออก (สถานี Z.4, Z.15 อ.ปลวกแดง) และข้อมูลอ่างเก็บน้ำหนองปลาไหล–ดอกกราย — [https://www.rid.go.th](https://www.rid.go.th)
+13. กรมป้องกันและบรรเทาสาธารณภัย (ปภ.). (2565). *แผนการป้องกันและบรรเทาสาธารณภัยแห่งชาติ พ.ศ. 2564–2570*. กระทรวงมหาดไทย และ *พระราชบัญญัติป้องกันและบรรเทาสาธารณภัย พ.ศ. 2550*.
+14. ศูนย์เตือนภัยพิบัติแห่งชาติ (ศภช.) และสถาบันสารสนเทศทรัพยากรน้ำ (สสน.) / สทนช. เกณฑ์ฝนสะสม 24 ชั่วโมง (90 มม. เฝ้าระวัง / >150–200 มม. วิกฤต) และระบบ Cell Broadcast Service — [https://www.thaiwater.net](https://www.thaiwater.net)
+15. กรมทางหลวง. ระบบบริหารจัดการภัยพิบัติกรมทางหลวง (HDMS) และทางหลวงหมายเลข 3138 — [https://hdms.doh.go.th](https://hdms.doh.go.th)
+16. ฐานข้อมูลพิกัดสถานที่ราชการและหมู่บ้านพื้นที่ ต.ตาสิทธิ์: `yellowpages.co.th` (อบต.ตาสิทธิ์), `watthaifinder.com` (วัดคลองกรำ ม.1), `noplink.com` (ม.2, ม.4), `moph.go.th` / `healthserv.net` (รพ.สต.บ้านหนองค้างคาว ม.3), `Wikipedia` (สำนักงาน ทต.จอมพลเจ้าพระยา) และ `rayongtouristpolice.com` (สถิติประชากร ต.ตาสิทธิ์).
+17. แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.

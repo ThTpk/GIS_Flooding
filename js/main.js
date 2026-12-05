@@ -7,7 +7,7 @@ import { computeRainfallAndEws, evaluateBasinHydrology } from './models/hydrolog
 import { buildSpatialGrid, runOverland2dSimulation } from './models/overland2d.js';
 import { computeAhpFloodRisk } from './models/ahpRisk.js';
 import { TasitGisMap } from './ui/gisMap.js';
-import { renderSimulationOutputs, renderGovernancePanel } from './ui/simulationPanel.js';
+import { renderSimulationOutputs, renderGovernancePanel, renderVerifiedPointsSources } from './ui/simulationPanel.js';
 import { FloodActionCenter } from './ui/actionCenter.js';
 
 async function loadJson(path) {
@@ -47,6 +47,7 @@ async function initApp() {
     );
 
     renderGovernancePanel(document.getElementById('governance-panel'), tasitParams);
+    renderVerifiedPointsSources(document.getElementById('verified-sources-details'), tasitParams);
 
     const baselineScenario = tasitParams.scenarios_6_1.find((s) => s.id === 'S1_baseline') || tasitParams.scenarios_6_1[0];
     const baselineParams = {

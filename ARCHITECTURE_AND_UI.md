@@ -153,3 +153,15 @@ $$FRI_i = \sum_{k=1}^{m} w_k \cdot x_{i,k}$$
 - คลังเป้าหมาย: `https://github.com/ThTpk/GIS_Flooding` (branch `main`)
 - ทุก path ใน `index.html`, CSS, JS และ `fetch('./data/*.json')` ใช้ **Relative Paths (`./`)** เพื่อให้คัดลอกหรือเผยแพร่เนื้อหาใน `webapp/` ที่ระดับ root ของ repository (`index.html` อยู่ระดับ root) บน GitHub Pages ได้ทันทีโดยไม่ต้องปรับแก้โค้ด หรือ build ใหม่
 
+---
+
+## 6. แหล่งอ้างอิงวิชาการ หน่วยงาน และพิกัดข้อมูล (Complete Citations)
+
+ทุกการ์ดและโมดูลบนหน้าเว็บแสดงแหล่งอ้างอิงกำกับแบบ Inline และรวบรวมฉบับเต็มไว้ในแท็บอ้างอิง:
+- **แบบจำลอง AHP / GIS:** Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek & Vojteková (2019), Pattanasri & Srivanit (2022)
+- **อุทกวิทยา–ชลศาสตร์–Calibration:** USDA-NRCS TR-55 (1986), Chow (1959), Chow, Maidment & Mays (1988), Moriasi et al. (2007)
+- **ฝนระยอง & IDF:** WMO / กรมอุตุนิยมวิทยา (1991–2020), Araveeporn (2024) *Journal of KMUTNB*, กรมชลประทาน (สถานี Z.4, Z.15 อ.ปลวกแดง)
+- **กฎหมาย เตือนภัย และโครงสร้างพื้นฐาน:** พ.ร.บ. ป้องกันและบรรเทาสาธารณภัย พ.ศ. 2550, แผน ปภ.แห่งชาติ พ.ศ. 2564–2570, ศภช./สสน. (`https://www.thaiwater.net`), กรมชลประทาน (`https://www.rid.go.th`), กรมทางหลวง HDMS (`https://hdms.doh.go.th`), แม่แบบวิธีการศึกษา สจล.
+- **พิกัดอ้างอิง 9 จุดจริงและสถิติประชากร:** กรมชลประทาน/ONWR/อบจ.ระยอง, `moph.go.th`/`healthserv.net`, Wikipedia, `noplink.com`, `watthaifinder.com`, `yellowpages.co.th`, `rayongtouristpolice.com` (ส่วนแนวคลองสังเขปและลุ่มน้ำย่อยระบุเป็น `Demo / Schematic Geometry` จนกว่าจะสำรวจ GNSS/RTK)
+
+

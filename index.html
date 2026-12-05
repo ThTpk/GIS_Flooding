@@ -10,7 +10,7 @@
   <header class="topbar">
     <div class="brand">
       <h1>ระบบ GIS วิเคราะห์จุดเสี่ยงน้ำท่วมและคาดการณ์การไหลของน้ำ — อบต.ตาสิทธิ์</h1>
-      <div class="subtitle">อ.ปลวกแดง จ.ระยอง (ม.1–ม.4 นอกเขต ทต.จอมพลเจ้าพระยา | ประชากร ~10,116 คน) | ลุ่มน้ำชายฝั่งทะเลตะวันออก</div>
+      <div class="subtitle">อ.ปลวกแดง จ.ระยอง (ม.1–ม.4 นอกเขต ทต.จอมพลเจ้าพระยา | ประชากร ~10,116 คน อ้างอิง rayongtouristpolice.com) | ลุ่มน้ำชายฝั่งทะเลตะวันออก</div>
     </div>
     <div class="topbar-right">
       <div class="role-switcher" role="group" aria-label="สลับบทบาทผู้ใช้งาน">
@@ -29,6 +29,7 @@
     <!-- คอลัมน์ซ้าย: แบบจำลอง 5 สถานการณ์ & สมการ -->
     <section class="panel" aria-label="แผงควบคุมแบบจำลองคณิตศาสตร์">
       <h2>1. แบบจำลอง 5 สถานการณ์ (ข้อ 6.1)</h2>
+      <div class="citation-line" style="margin-bottom:8px;">กรอบจำลอง 5 สถานการณ์: แม่แบบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์ (HEC-HMS → EPA SWMM → HEC-RAS 1D/2D)</div>
 
       <div class="control-group">
         <label for="input-scenario-mode">เลือกสถานการณ์จำลอง</label>
@@ -43,7 +44,7 @@
       </div>
 
       <div class="control-group">
-        <label for="input-return-period">คาบอุบัติซ้ำฝน (Sherman IDF สาธิต)</label>
+        <label for="input-return-period">คาบอุบัติซ้ำฝน (Sherman IDF — สถานี Z.4/Z.15)</label>
         <select id="input-return-period">
           <option value="2">2 ปี (ฝน 24 ชม. ~128 มม.)</option>
           <option value="5">5 ปี (ฝน 24 ชม. ~151 มม.)</option>
@@ -52,6 +53,7 @@
           <option value="50">50 ปี (ฝน 24 ชม. ~228.5 มม.)</option>
           <option value="100">100 ปี (ฝน 24 ชม. ~258.9 มม.)</option>
         </select>
+        <div class="citation-line">รูปสมการ IDF: กรมชลประทาน (สถานี Z.4/Z.15 อ.ปลวกแดง); สัมประสิทธิ์เป็นค่าสาธิตภาคตะวันออก | การแจกแจง Gumbel: Araveeporn (2024), KMUTNB</div>
         <div class="inline-check tech-only">
           <input id="input-custom-rain-toggle" type="checkbox" />
           <label for="input-custom-rain-toggle" style="margin:0;font-weight:400;">กำหนดฝน 24 ชม. เอง (เทียบเกณฑ์ ศภช. 90 / &gt;150 มม.)</label>
@@ -111,28 +113,32 @@
           <div class="kpi-label">อัตราไหลสูงสุดรวม (Rational Qp)</div>
           <div class="kpi-val" id="kpi-peak-q">-</div>
           <div class="kpi-sub" id="kpi-capacity-q">-</div>
+          <div class="citation-line">Chow et al. (1988) / ทล.-โยธาฯ</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">น้ำท่าเฉลี่ย (SCS-CN)</div>
           <div class="kpi-val" id="kpi-runoff">-</div>
           <div class="kpi-sub" id="kpi-rainfall-total">-</div>
+          <div class="citation-line">USDA-NRCS TR-55 (1986)</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">ความเร็วคลอง (Manning)</div>
           <div class="kpi-val" id="kpi-velocity">-</div>
           <div class="kpi-sub" id="kpi-manning-n">-</div>
+          <div class="citation-line">Chow, V. T. (1959)</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">เวลาไหลถึงจุดรวมน้ำ (Kirpich Tc)</div>
           <div class="kpi-val" id="kpi-tc">-</div>
           <div class="kpi-sub" id="kpi-tc-hours">-</div>
+          <div class="citation-line">Kirpich / Chow et al. (1988)</div>
         </div>
       </div>
 
       <div id="wmo-climate-note" class="wmo-note"></div>
 
       <div style="margin-top:8px;">
-        <div class="kpi-label" style="margin-bottom:4px;font-weight:600;">กราฟอัตราการไหล (Hydrograph เทียบความจุระบายรวม)</div>
+        <div class="kpi-label" style="margin-bottom:4px;font-weight:600;">กราฟอัตราการไหล (SCS Unit Hydrograph — USDA-NRCS)</div>
         <svg id="hydrograph-svg" aria-label="กราฟอัตราการไหล"></svg>
       </div>
     </section>
@@ -140,6 +146,7 @@
     <!-- คอลัมน์กลาง: แผนที่ GIS พิกัดจริง 9 จุด + AHP FSI 5 ระดับ -->
     <section class="panel" aria-label="แผนที่ GIS เชิงโต้ตอบ">
       <h2>2. แผนที่วิเคราะห์จุดเสี่ยง AHP 7 ปัจจัย (CR = 0.01136)</h2>
+      <div class="citation-line" style="margin-bottom:6px;">อ้างอิงแบบจำลอง AHP: Saaty (1980); Kazakis et al. (2015); Danumah et al. (2016); Vojtek &amp; Vojteková (2019) | พิกัด 9 จุด: กรมชลประทาน/ONWR/อบจ.ระยอง, moph.go.th, Wikipedia, noplink.com, watthaifinder.com, yellowpages.co.th</div>
 
       <div class="map-toolbar">
         <div class="layer-toggles">
@@ -173,8 +180,9 @@
 
       <div id="feature-inspector" class="inspector-box">
         <div class="inspector-title">ตัวตรวจดูข้อมูลเชิงพื้นที่ (Feature Inspector)</div>
-        <div class="inspector-note">คลิกที่จุดอ้างอิงจริง 9 จุด (เช่น อบต.ตาสิทธิ์, ม.1–ม.4, อ่างฯ หนองปลาไหล, อ่างฯ ดอกกราย) หรือเซลล์กริดเพื่อดูพิกัด แหล่งที่มา และค่าจำลอง</div>
+        <div class="inspector-note">คลิกที่จุดอ้างอิงจริง 9 จุด เส้นคลอง/ทล.3138 สังเขป หรือเซลล์กริดเพื่อดูพิกัด แหล่งที่มา และค่าจำลอง</div>
       </div>
+      <details id="verified-sources-details" class="sources-details"></details>
     </section>
 
     <!-- คอลัมน์ขวา: หมู่บ้าน + ศูนย์จัดการ 3 ระยะ / แผนงานและอ้างอิง -->
