@@ -22,13 +22,16 @@
     </div>
   </header>
 
-  <div id="data-status-banner" class="status-banner">
-    <strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 57 เส้น (OpenStreetMap Overpass API), ห่วงโซ่แม่น้ำระยอง (~70 กม. / คลองใหญ่ 1,630 ตร.กม.), ความสูงจริง (Copernicus DEM GLO-90, 24–200 ม.รทก.), เกณฑ์ฝน 5 ระดับ TMD/ศภช. เป็นข้อมูลจริง | ส่วนหน้าตัดคลอง/ความจุรายโซนและ IDF ทดลอง แสดงกำกับเป็น <span class="badge-demo">ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK</span>
-  </div>
+  <details id="data-status-banner" class="status-banner">
+    <summary><strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐานจริง OSM/Esri + แนวเขต DOPA 210602 (63.70 ตร.กม.) + ลำน้ำ OSM 57 เส้น + ความสูง Copernicus DEM (24–200 ม.รทก.) + เกณฑ์ฝน TMD/ศภช. <span class="badge-demo">คลิกดูรายละเอียดข้อจำกัดสาธิต</span></summary>
+    <div class="status-banner-body">
+      ข้อมูลอ้างอิงจริง: แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 57 เส้น (OpenStreetMap Overpass API), ห่วงโซ่แม่น้ำระยอง (~70 กม. / คลองใหญ่ 1,630 ตร.กม.), ความสูงจริง (Copernicus DEM GLO-90, 24–200 ม.รทก.), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959), เกณฑ์ฝน 5 ระดับ TMD/ศภช. | ส่วนหน้าตัดคลอง/ความจุรายโซนและสัมประสิทธิ์ IDF ทดลองเป็น <strong>ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK จริง</strong>
+    </div>
+  </details>
 
-  <main class="workspace">
+  <main id="workspace-main" class="workspace">
     <!-- คอลัมน์ซ้าย: แบบจำลอง 5 สถานการณ์ & สมการ -->
-    <section class="panel" aria-label="แผงควบคุมแบบจำลองคณิตศาสตร์">
+    <section class="panel panel-side" aria-label="แผงควบคุมแบบจำลองคณิตศาสตร์">
       <h2>1. แบบจำลอง 5 สถานการณ์ (ข้อ 6.1)</h2>
       <div class="citation-line" style="margin-bottom:8px;">กรอบจำลอง 5 สถานการณ์: แม่แบบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์ (HEC-HMS → EPA SWMM → HEC-RAS 1D/2D)</div>
 
@@ -158,7 +161,7 @@
     </section>
 
     <!-- คอลัมน์กลาง: แผนที่จริง อบต.ตาสิทธิ์ + Layer ความสูง m MSL + ตัวประเมินน้ำท่วม m MSL -->
-    <section class="panel" aria-label="แผนที่ GIS จริง อบต.ตาสิทธิ์">
+    <section class="panel panel-map" aria-label="แผนที่ GIS จริง อบต.ตาสิทธิ์">
       <h2>2. แผนที่ อบต.ตาสิทธิ์, ชั้นข้อมูลความสูง (m MSL) &amp; จุดเสี่ยง AHP</h2>
       <div class="citation-line" style="margin-bottom:6px;">แผนที่ฐาน: OSM / Esri / OpenTopoMap | แนวเขตจริง: GeoThai/boundaries (DOPA 210602) &amp; OpenGISData-Thailand (63.70 ตร.กม.) | ความสูง: Copernicus DEM GLO-90 (24–200 ม.รทก.) | AHP: Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek &amp; Vojteková (2019)</div>
 
@@ -199,6 +202,7 @@
             <button id="btn-zoom-in" type="button" title="ซูมเข้า">+</button>
             <button id="btn-zoom-out" type="button" title="ซูมออก">-</button>
             <button id="btn-zoom-reset" type="button" title="รีเซ็ตมุมมอง">รีเซ็ต</button>
+            <button id="btn-expand-map" type="button" title="ขยายแผนที่กว้างเต็มจอ">⛶ ขยายแผนที่</button>
           </div>
         </div>
       </div>
@@ -229,7 +233,7 @@
     </section>
 
     <!-- คอลัมน์ขวา: ประเมินน้ำท่วม ม.รทก. / ความเสี่ยงหมู่บ้าน & ศูนย์จัดการ / อ้างอิง -->
-    <section class="panel" aria-label="ผลประเมินระดับน้ำทะเลปานกลาง ศูนย์บริหารจัดการ และข้อมูลโครงการ">
+    <section class="panel panel-side" aria-label="ผลประเมินระดับน้ำทะเลปานกลาง ศูนย์บริหารจัดการ และข้อมูลโครงการ">
       <div class="panel-tabs">
         <button class="panel-tab active" data-tab="river-drainage" type="button">แม่น้ำ &amp; ระบายน้ำ</button>
         <button class="panel-tab" data-tab="msl-inundation" type="button">ประเมิน ม.รทก.</button>

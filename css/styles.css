@@ -26,46 +26,46 @@ body {
 .topbar {
   background: #0f172a;
   color: #f8fafc;
-  padding: 12px 18px;
+  padding: 7px 14px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: 0.98rem;
   font-weight: 700;
 }
 
 .brand .subtitle {
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   color: #cbd5e1;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .role-switcher {
   display: flex;
   background: #1e293b;
-  border-radius: 8px;
-  padding: 3px;
+  border-radius: 7px;
+  padding: 2px;
 }
 
 .role-btn {
   border: none;
   background: transparent;
   color: #cbd5e1;
-  padding: 6px 12px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: 5px;
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -75,19 +75,36 @@ body {
 }
 
 .overall-badge {
-  padding: 6px 12px;
+  padding: 4px 10px;
   border-radius: 999px;
   color: #ffffff;
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
 }
 
 .status-banner {
   background: var(--warn-bg);
-  border-bottom: 2px solid var(--warn-border);
-  padding: 8px 18px;
-  font-size: 0.82rem;
+  border-bottom: 1px solid var(--warn-border);
+  padding: 4px 14px;
+  font-size: 0.75rem;
   color: #78350f;
+}
+
+.status-banner summary {
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-banner summary::-webkit-details-marker {
+  display: none;
+}
+
+.status-banner-body {
+  margin-top: 4px;
+  line-height: 1.4;
 }
 
 .status-banner.error {
@@ -98,26 +115,43 @@ body {
 
 .workspace {
   display: grid;
-  grid-template-columns: 320px minmax(420px, 1fr) 360px;
-  gap: 12px;
-  padding: 12px;
+  grid-template-columns: 280px minmax(640px, 1fr) 320px;
+  gap: 10px;
+  padding: 8px 10px;
   align-items: start;
+}
+
+.workspace.map-expanded {
+  grid-template-columns: 1fr;
+}
+
+.workspace.map-expanded .panel-side {
+  display: none;
 }
 
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: 10px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
+.panel-side {
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+}
+
+.panel-map {
+  padding: 8px 10px;
+}
+
 .panel h2 {
-  margin: 0 0 10px;
-  font-size: 0.96rem;
+  margin: 0 0 6px;
+  font-size: 0.92rem;
   color: #0c4a6e;
   border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
 }
 
 .preset-row {
@@ -214,62 +248,96 @@ body {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .layer-toggles {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 0.78rem;
+  gap: 5px;
+  font-size: 0.72rem;
 }
 
 .layer-toggles label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  padding: 3px 7px;
-  border-radius: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
   cursor: pointer;
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .zoom-controls button {
   border: 1px solid var(--border);
   background: #ffffff;
   border-radius: 6px;
-  padding: 4px 9px;
+  padding: 4px 8px;
   cursor: pointer;
   font-weight: 700;
+  font-size: 0.76rem;
+}
+
+#btn-expand-map {
+  background: #0c4a6e;
+  color: #ffffff;
+  border-color: #0c4a6e;
+}
+
+#btn-expand-map.active-expand {
+  background: #dc2626;
+  border-color: #dc2626;
 }
 
 #gis-map {
   width: 100%;
-  height: 460px;
+  height: clamp(640px, 76vh, 900px);
   border: 1px solid var(--border);
   border-radius: 8px;
   z-index: 1;
 }
 
+.workspace.map-expanded #gis-map {
+  height: 82vh;
+}
+
 .msl-control-bar {
   background: #eff6ff;
   border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  padding: 8px 10px;
-  margin-bottom: 8px;
+  border-radius: 7px;
+  padding: 5px 8px;
+  margin-bottom: 6px;
 }
 
 .msl-slider-row {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.82rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
 }
 
 .msl-slider-row input[type="range"] {
-  width: 100%;
+  flex: 1;
+  min-width: 180px;
+}
+
+.msl-control-bar .preset-row {
+  gap: 4px;
+  margin: 4px 0 0;
+}
+
+.msl-control-bar .preset-btn {
+  padding: 2px 6px;
+  font-size: 0.72rem;
 }
 
 .map-actions {
@@ -676,11 +744,18 @@ body {
   color: #0c4a6e;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .workspace {
     grid-template-columns: 1fr;
   }
+  .panel-side {
+    max-height: none;
+    overflow-y: visible;
+  }
+  .panel-map {
+    order: -1;
+  }
   #gis-map {
-    height: 380px;
+    height: clamp(520px, 65vh, 620px);
   }
 }

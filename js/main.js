@@ -247,6 +247,22 @@ async function initApp() {
     document.getElementById('btn-zoom-out').addEventListener('click', () => gisMap.zoomBy(0.83));
     document.getElementById('btn-zoom-reset').addEventListener('click', () => gisMap.resetView());
 
+    const workspaceEl = document.getElementById('workspace-main');
+    const expandBtn = document.getElementById('btn-expand-map');
+    if (expandBtn && workspaceEl) {
+      expandBtn.addEventListener('click', () => {
+        const expanded = workspaceEl.classList.toggle('map-expanded');
+        expandBtn.classList.toggle('active-expand', expanded);
+        expandBtn.textContent = expanded ? '✕ ย่อกลับ' : '⛶ ขยายแผนที่';
+        setTimeout(() => {
+          if (gisMap.map) {
+            gisMap.map.invalidateSize({ animate: false });
+            gisMap.resetView();
+          }
+        }, 60);
+      });
+    }
+
     document.querySelectorAll('[data-role]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const role = btn.getAttribute('data-role');
