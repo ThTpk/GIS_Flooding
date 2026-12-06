@@ -282,6 +282,8 @@ async function initApp() {
           if (overflowCb) overflowCb.checked = true;
           const osmCb = document.querySelector('input[data-layer="osm_waterways"]');
           if (osmCb && canalObj.osm_way_ids?.length > 0) osmCb.checked = true;
+          const flowCb = document.querySelector('input[data-layer="canal_flow"]');
+          if (flowCb && (!canalObj.osm_way_ids || canalObj.osm_way_ids.length === 0)) flowCb.checked = true;
           return;
         }
 
@@ -293,6 +295,8 @@ async function initApp() {
         gisMap.focusWaterCatalogItem(item);
         const osmCb = document.querySelector('input[data-layer="osm_waterways"]');
         if (osmCb && item.has_osm_geometry) osmCb.checked = true;
+        const flowCb = document.querySelector('input[data-layer="canal_flow"]');
+        if (flowCb && !item.has_osm_geometry) flowCb.checked = true;
       });
     }
 

@@ -158,6 +158,8 @@ export class TasitGisMap {
     this.boundaryBounds = null;
     this.rasterCache = null;
     this.osmLayerById = new Map();
+    this.schematicLayerByCanalId = new Map();
+    this.schematicLayerByCatalogId = new Map();
     this.highlightGroup = null;
 
     this._initRasterLookup();
@@ -321,6 +323,14 @@ export class TasitGisMap {
       zoomControl: false
     });
 
+    // จัดลำดับ Pane ให้ Raster อยู่ด้านล่าง (350) และเส้นคลอง/polyline อยู่ด้านบนสุดเสมอ (430/460)
+    const rasterPane = this.map.createPane('rasterPane');
+    rasterPane.style.zIndex = 350;
+    const waterwayPane = this.map.createPane('waterwayPane');
+    waterwayPane.style.zIndex = 430;
+    const highlightPane = this.map.createPane('highlightPane');
+    highlightPane.style.zIndex = 460;
+
     this.basemaps = {
       osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -409,6 +419,7 @@ export class TasitGisMap {
       const layer = this.osmLayerById.get(osmId);
       if (layer) matchedLayers.push(layer);
     }
+    const schematicLayer = this.schematicLayerByCatalogId.get(item.id);
 
     if (matchedLayers.length > 0) {
       const grp = L.featureGroup(matchedLayers);
@@ -416,9 +427,21 @@ export class TasitGisMap {
       for (const l of matchedLayers) {
         const gj = l.toGeoJSON();
         L.geoJSON(gj, {
+          pane: 'highlightPane',
           style: { color: '#facc15', weight: 6, opacity: 0.9, fillColor: '#facc15', fillOpacity: 0.35 }
         }).addTo(this.highlightGroup);
       }
+    } else if (schematicLayer) {
+      if (!this.layers.canal_flow) this.setLayerVisible('canal_flow', true);
+      const latlngs = schematicLayer.getLatLngs();
+      L.polyline(latlngs, {
+        pane: 'highlightPane',
+        color: '#facc15',
+        weight: 7,
+        opacity: 0.9,
+        dashArray: '8, 4'
+      }).addTo(this.highlightGroup);
+      this.map.fitBounds(schematicLayer.getBounds(), { padding: [55, 55], maxZoom: 14 });
     } else if (item.focus_coords) {
       this.map.setView(item.focus_coords, 13);
       if (!item.has_osm_geometry) {
@@ -503,8 +526,22 @@ export class TasitGisMap {
     for (const l of matchedLayers) {
       const gj = l.toGeoJSON();
       L.geoJSON(gj, {
+        pane: 'highlightPane',
         style: { color: '#facc15', weight: 7, opacity: 0.85 }
       }).addTo(this.highlightGroup);
+    }
+
+    const schematicLayer = this.schematicLayerByCanalId.get(canalResult.id);
+    if (schematicLayer) {
+      if (!this.layers.canal_flow) this.setLayerVisible('canal_flow', true);
+      L.polyline(schematicLayer.getLatLngs(), {
+        pane: 'highlightPane',
+        color: '#facc15',
+        weight: 7,
+        opacity: 0.88,
+        dashArray: '8, 4'
+      }).addTo(this.highlightGroup);
+      matchedLayers.push(schematicLayer);
     }
 
     const areas = canalResult.overflowAreas || [];
@@ -676,6 +713,8 @@ export class TasitGisMap {
 
     // 1.5 Layer: โครงข่ายแม่น้ำ ลำคลอง และแหล่งน้ำจริงจาก OpenStreetMap (79 features)
     this.osmLayerById.clear();
+    this.schematicLayerByCanalId.clear();
+    this.schematicLayerByCatalogId.clear();
     if (this.waterwaysGeoJson?.features) {
       const catNames = {
         river: 'แม่น้ำ / คลองสายหลัก',
@@ -686,9 +725,10 @@ export class TasitGisMap {
         basin: 'บ่อหน่วงน้ำ / สระเก็บน้ำ',
         water: 'แหล่งน้ำผิวดิน'
       };
-      const labelWayIds = new Set([27838590, 528387717, 528386952, 528386949, 945544673, 1055271781, 1498997895]);
+      const labelWayIds = new Set([27838590, 322442192, 528387717, 528386952, 528386949, 945544673, 1055271781, 1498997895]);
       const shortLabels = {
         27838590: 'คลองใหญ่',
+        322442192: 'ลำน้ำหลักฝั่งตะวันตก',
         528387717: 'คลองระเวิง (แนว OSM)',
         528386952: 'คลองระเวิง–คลองกรำ (แนว OSM)',
         528386949: 'ฝายกลาง ต.ตาสิทธิ์',
@@ -699,23 +739,40 @@ export class TasitGisMap {
 
       const canalMapByWay = this.simState?.canalCapacities?.canalByOsmWayId || null;
 
+      // วาดขอบขาว (casing) ด้านล่างเส้นแม่น้ำ/คลอง เพื่อไม่ให้เส้นกลืนไปกับสีพื้น DEM/น้ำท่วม
       L.geoJSON(this.waterwaysGeoJson, {
+        pane: 'waterwayPane',
+        interactive: false,
+        filter: (feat) => ['river', 'canal', 'stream'].includes(feat.properties?.category),
+        style: (feat) => {
+          const cat = feat.properties?.category;
+          const isModeled = Boolean(canalMapByWay?.has(feat.properties?.osm_id));
+          return {
+            color: '#ffffff',
+            weight: isModeled ? 6.6 : (cat === 'river' ? 5.2 : 3.4),
+            opacity: 0.72
+          };
+        }
+      }).addTo(this.overlayGroups.osm_waterways);
+
+      L.geoJSON(this.waterwaysGeoJson, {
+        pane: 'waterwayPane',
         style: (feat) => {
           const osmId = feat.properties?.osm_id;
           const modeledCanal = canalMapByWay?.get(osmId);
           if (modeledCanal) {
-            const weight = modeledCanal.isOverflowing ? 5.2 : (modeledCanal.loadRatio >= 0.80 ? 4.4 : 3.6);
+            const weight = modeledCanal.isOverflowing ? 5.2 : (modeledCanal.loadRatio >= 0.80 ? 4.4 : 3.8);
             return {
               color: modeledCanal.loadStatus.color,
               weight,
-              opacity: 0.96
+              opacity: 0.98
             };
           }
           const cat = feat.properties?.category;
           const inPoly = feat.properties?.in_tasit_poly;
-          if (cat === 'river') return { color: '#1d4ed8', weight: inPoly ? 3.8 : 3.2, opacity: 0.92 };
-          if (cat === 'canal') return { color: '#0284c7', weight: 2.5, opacity: 0.86 };
-          if (cat === 'stream') return { color: '#38bdf8', weight: 1.8, opacity: 0.8 };
+          if (cat === 'river') return { color: '#1d4ed8', weight: inPoly ? 4.0 : 3.2, opacity: 0.94 };
+          if (cat === 'canal') return { color: '#0284c7', weight: 2.8, opacity: 0.9 };
+          if (cat === 'stream') return { color: '#0ea5e9', weight: 2.1, opacity: 0.86 };
           if (cat === 'dam') return { color: '#d97706', weight: 4.5, opacity: 0.95 };
           if (cat === 'reservoir') return { color: '#0369a1', weight: 1.6, fillColor: '#0284c7', fillOpacity: 0.34 };
           if (cat === 'basin') return { color: '#0ea5e9', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.38 };
@@ -843,7 +900,7 @@ export class TasitGisMap {
         return [rgb[0], rgb[1], rgb[2], 145];
       });
     }
-    L.imageOverlay(rc.staticDemUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.dem_elevation_msl);
+    L.imageOverlay(rc.staticDemUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.dem_elevation_msl);
 
     if (!rc.staticDemContours) {
       const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
@@ -878,7 +935,7 @@ export class TasitGisMap {
       ], depth);
       return [rgb[0], rgb[1], rgb[2], 172];
     });
-    L.imageOverlay(floodUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.inundation_msl);
+    L.imageOverlay(floodUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.inundation_msl);
 
     const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
     const shorelineSegs = buildContourPolylines(fDem, fRows, fCols, fLats, fLngs, floodLevel, this.grid.boundaryRings);
@@ -898,7 +955,7 @@ export class TasitGisMap {
       const rgb = sampleColorRamp(FSI_COLOR_STOPS, fsi);
       return [rgb[0], rgb[1], rgb[2], 148];
     });
-    L.imageOverlay(fsiUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.flood_risk_heatmap);
+    L.imageOverlay(fsiUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.flood_risk_heatmap);
 
     // 5. Layer: การใช้ที่ดิน LULC (สาธิต — Smooth Raster)
     const lulcUrl = this._buildRasterDataUrl((pIdx) => {
@@ -906,7 +963,7 @@ export class TasitGisMap {
       const rgb = sampleColorRamp(LULC_COLOR_STOPS, val);
       return [rgb[0], rgb[1], rgb[2], 130];
     });
-    L.imageOverlay(lulcUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.land_use);
+    L.imageOverlay(lulcUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.land_use);
 
     // 6. Layer: ดัชนี TWI (Smooth Raster)
     const twiUrl = this._buildRasterDataUrl((pIdx) => {
@@ -914,7 +971,7 @@ export class TasitGisMap {
       const t = Math.min(1, Math.max(0, (twi - 4) / 10));
       return [14, 165, 233, Math.round(35 + t * 155)];
     });
-    L.imageOverlay(twiUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.twi_layer);
+    L.imageOverlay(twiUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.twi_layer);
 
     // 7. Layer: แนวคลองสังเขป, ทล.3138 และทิศทางไหล D8
     const polylines = this.tasitParams.spatial_reference.demo_schematic_polylines;
@@ -931,19 +988,55 @@ export class TasitGisMap {
         .addTo(this.overlayGroups.canal_flow);
     }
 
+    const canalsList = this.simState?.canalCapacities?.canals || [];
     for (const canal of polylines.canals) {
+      const modeledCanal = canal.canal_model_id
+        ? canalsList.find((c) => c.id === canal.canal_model_id)
+        : null;
+      const lineColor = modeledCanal ? modeledCanal.loadStatus.color : '#0284c7';
+      const lineWeight = modeledCanal
+        ? (modeledCanal.isOverflowing ? 4.8 : 4.0)
+        : 3.4;
+
       L.polyline(canal.coordinates, {
-        color: canal.id.includes('pluak') ? '#0284c7' : '#38bdf8',
-        weight: canal.id.includes('pluak') ? 4.2 : 3.0
-      })
-        .on('click', (e) => {
-          L.DomEvent.stopPropagation(e);
-          this.inspectorEl.innerHTML = `
-            <div class="inspector-title">${canal.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
-            <p class="inspector-note">${polylines.warning_th}</p>
-          `;
-        })
-        .addTo(this.overlayGroups.canal_flow);
+        pane: 'waterwayPane',
+        color: '#ffffff',
+        weight: lineWeight + 2.8,
+        opacity: 0.78,
+        interactive: false
+      }).addTo(this.overlayGroups.canal_flow);
+
+      const pl = L.polyline(canal.coordinates, {
+        pane: 'waterwayPane',
+        color: lineColor,
+        weight: lineWeight,
+        dashArray: '9, 5',
+        opacity: 0.96
+      });
+
+      const labelShort = canal.name_th.split(' (')[0];
+      const statusSuffix = modeledCanal ? ` [${modeledCanal.loadStatus.short_th} ${modeledCanal.loadPct.toFixed(0)}%]` : '';
+      pl.bindTooltip(`${labelShort} (แนวสังเขป)${statusSuffix}`, {
+        permanent: Boolean(modeledCanal || canal.catalog_id === 'khlong_kram' || canal.catalog_id === 'khlong_hin_loi'),
+        direction: 'center',
+        className: modeledCanal?.isOverflowing ? 'map-label-flooded' : 'map-label-water'
+      });
+
+      pl.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        if (modeledCanal) {
+          this._renderCanalInspector(modeledCanal);
+          return;
+        }
+        this.inspectorEl.innerHTML = `
+          <div class="inspector-title">${canal.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
+          <p class="inspector-note">${polylines.warning_th}</p>
+        `;
+      });
+
+      pl.addTo(this.overlayGroups.canal_flow);
+      if (canal.canal_model_id) this.schematicLayerByCanalId.set(canal.canal_model_id, pl);
+      if (canal.catalog_id) this.schematicLayerByCatalogId.set(canal.catalog_id, pl);
     }
 
     for (const cell of this.grid.cells) {
