@@ -19,17 +19,18 @@ webapp/
 │   └── styles.css               # ระบบออกแบบ UI (โทนทางการ/ศูนย์ปฏิบัติการน้ำ อบต.)
 ├── data/
 │   ├── tasit_parameters.json    # พารามิเตอร์จริง+สาธิตจาก ../research/03_tasit_area_parameters.json
-│   ├── tasit_dem_elevation.json # ความสูง DEM จริง (Copernicus DEM GLO-90, 23–179 ม.รทก. / m MSL)
+│   ├── tasit_dem_elevation.json # ความสูง DEM จริง 24x25 (Copernicus DEM GLO-90, 24–200 ม.รทก. / m MSL)
+│   ├── tasit_boundary.geojson   # แนวเขตจริง ต.ตาสิทธิ์ รหัส DOPA 210602 (GeoThai/boundaries & OpenGISData-Thailand 63.70 ตร.กม.)
 │   └── action_checklists.json   # กรอบปฏิบัติการ 3 ระยะและเกณฑ์ ศภช. จาก ../research/01_flood_management_framework.md
 └── js/
     ├── main.js                  # ตัวควบคุมหลัก (5 Scenarios, Baseline Delta, Flood m MSL, Role Switcher)
     ├── models/
     │   ├── hydrology.js         # SCS-CN (AMC I/II/III), Sherman IDF + EWS ศภช., Rational, Kirpich Tc, Trapezoidal Manning + Uncertainty
     │   ├── ahpRisk.js           # GIS-MCDA/AHP 7 ปัจจัย (CR=0.01136) + FSI 5 ระดับ
-    │   ├── overland2d.js        # D8 Flow Direction, TWI = ln(As/tanβ) & Overland Accumulation บน DEM จริง
-    │   └── inundationMsl.js     # ประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (H_flood - Z_ground, m MSL)
+    │   ├── overland2d.js        # D8 Flow Direction, TWI = ln(As/tanβ), Bilinear Interpolation & Point-in-Polygon ขอบเขต ต.ตาสิทธิ์
+    │   └── inundationMsl.js     # ประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (H_flood - Z_ground, ตร.กม./%) ภายในขอบเขตจริง
     └── ui/
-        ├── gisMap.js            # Leaflet Real Map (OSM/Esri/OpenTopoMap), Layer ความสูง m MSL เปิด-ปิดได้, พื้นที่น้ำท่วม m MSL, 9 Verified Points
+        ├── gisMap.js            # Leaflet Map (OSM/Esri/OpenTopoMap), Polyline ขอบเขต, Smooth Clipped Raster (L.imageOverlay) + Marching Squares Contours (ไม่มี L.rectangle)
         ├── simulationPanel.js   # แผงผลลัพธ์, ตารางประเมินระดับ ม.รทก., Hydrograph, Calibration Metrics, ผลผลิต 6 รายการ, อ้างอิงครบถ้วน
         └── actionCenter.js      # ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ เชื่อมเกณฑ์ ศภช. อัตโนมัติ
 ```

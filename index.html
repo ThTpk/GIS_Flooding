@@ -23,7 +23,7 @@
   </header>
 
   <div id="data-status-banner" class="status-banner">
-    <strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐาน อบต.ตาสิทธิ์ (OpenStreetMap / Esri / OpenTopoMap), 9 พิกัดอ้างอิงจริง, ความสูงพื้นที่จริง (Copernicus DEM GLO-90, 23–179 ม.รทก. / m MSL), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959) และเกณฑ์ ศภช. เป็นข้อมูลอ้างอิงจริง | ส่วนแนวคลองสังเขป ลุ่มน้ำย่อยสาธิต และสัมประสิทธิ์ IDF ทดลอง แสดงกำกับเป็น <span class="badge-demo">ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK</span>
+    <strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐาน อบต.ตาสิทธิ์ (OpenStreetMap / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), 9 พิกัดอ้างอิงจริง, ความสูงพื้นที่จริง (Copernicus DEM GLO-90, 24–200 ม.รทก. แบบ Interpolated Raster + Contour), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959) และเกณฑ์ ศภช. เป็นข้อมูลอ้างอิงจริง | ส่วนแนวคลองสังเขป ลุ่มน้ำย่อยสาธิต และสัมประสิทธิ์ IDF ทดลอง แสดงกำกับเป็น <span class="badge-demo">ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK</span>
   </div>
 
   <main class="workspace">
@@ -147,7 +147,7 @@
     <!-- คอลัมน์กลาง: แผนที่จริง อบต.ตาสิทธิ์ + Layer ความสูง m MSL + ตัวประเมินน้ำท่วม m MSL -->
     <section class="panel" aria-label="แผนที่ GIS จริง อบต.ตาสิทธิ์">
       <h2>2. แผนที่ อบต.ตาสิทธิ์, ชั้นข้อมูลความสูง (m MSL) &amp; จุดเสี่ยง AHP</h2>
-      <div class="citation-line" style="margin-bottom:6px;">แผนที่ฐาน: OpenStreetMap / Esri / OpenTopoMap | ความสูง: Copernicus DEM GLO-90 (m MSL) | AHP: Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek &amp; Vojteková (2019)</div>
+      <div class="citation-line" style="margin-bottom:6px;">แผนที่ฐาน: OSM / Esri / OpenTopoMap | แนวเขตจริง: GeoThai/boundaries (DOPA 210602) &amp; OpenGISData-Thailand (63.70 ตร.กม.) | ความสูง: Copernicus DEM GLO-90 (24–200 ม.รทก.) | AHP: Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek &amp; Vojteková (2019)</div>
 
       <div class="msl-control-bar">
         <div class="msl-slider-row">
@@ -165,7 +165,8 @@
 
       <div class="map-toolbar">
         <div class="layer-toggles">
-          <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ (ม.รทก. / m MSL)</label>
+          <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
+          <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
           <label><input type="checkbox" data-layer="inundation_msl" checked /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
           <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
           <label><input type="checkbox" data-layer="reservoir_ref" checked /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
@@ -193,14 +194,15 @@
       <div class="map-footer">
         <div class="legend">
           <span>ความสูง (ม.รทก.):</span>
-          <span><i class="dot" style="background:#0ea5e9"></i>&lt;45</span>
-          <span><i class="dot" style="background:#22c55e"></i>45–60</span>
-          <span><i class="dot" style="background:#84cc16"></i>60–75</span>
-          <span><i class="dot" style="background:#eab308"></i>75–90</span>
-          <span><i class="dot" style="background:#f97316"></i>90–110</span>
-          <span><i class="dot" style="background:#b91c1c"></i>&gt;110</span>
+          <span><i class="dot" style="background:#0ea5e9"></i>24–50</span>
+          <span><i class="dot" style="background:#22c55e"></i>50–70</span>
+          <span><i class="dot" style="background:#84cc16"></i>70–90</span>
+          <span><i class="dot" style="background:#eab308"></i>90–115</span>
+          <span><i class="dot" style="background:#f97316"></i>115–140</span>
+          <span><i class="dot" style="background:#b91c1c"></i>&gt;140</span>
           <span>|</span>
-          <span><i class="dot" style="background:#1d4ed8"></i>พื้นที่น้ำท่วม (m MSL)</span>
+          <span><i class="dot" style="background:#7e22ce"></i>ขอบเขต ต.ตาสิทธิ์</span>
+          <span><i class="dot" style="background:#1d4ed8"></i>น้ำท่วม + ขอบน้ำ (m MSL)</span>
         </div>
         <div id="coords-readout">EPSG:4326 | เลื่อนเมาส์บนแผนที่เพื่อดูพิกัดและความสูง (ม.รทก.)</div>
       </div>

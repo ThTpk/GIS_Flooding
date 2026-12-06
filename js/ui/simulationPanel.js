@@ -155,8 +155,8 @@ export function renderMslAssessmentPanel(containerEl, mslAssessment, demData) {
 
   containerEl.innerHTML = `
     <div class="msl-summary-box">
-      <div>ณ ระดับน้ำ <strong>${H.toFixed(1)} ม.รทก. (m MSL)</strong>: กริดพื้นที่ศึกษาถูกน้ำท่วม <strong>${mslAssessment.floodedCells}/${mslAssessment.totalCells} ช่อง (${mslAssessment.floodedPct.toFixed(1)}%)</strong> | ความลึกเฉลี่ยบริเวณที่ท่วม <strong>${mslAssessment.avgDepthFloodedM.toFixed(1)} ม.</strong> (สูงสุด ${mslAssessment.maxDepthM.toFixed(1)} ม.)</div>
-      <div class="citation-line">วิธีประเมิน: เปรียบเทียบระดับน้ำทะเลปานกลาง (H_flood - Z_ground) กับข้อมูลความสูง DEM จริง: ${demData?._meta?.source || 'Copernicus DEM GLO-90'} (${demData?._meta?.resolution_note || ''})</div>
+      <div>ณ ระดับน้ำ <strong>${H.toFixed(1)} ม.รทก. (m MSL)</strong>: พื้นที่ภายในแนวเขต ต.ตาสิทธิ์ (รหัส DOPA 210602) ถูกน้ำท่วมประมาณ <strong>${mslAssessment.estimatedFloodedSqkm.toFixed(2)} / ${mslAssessment.refAreaSqkm.toFixed(2)} ตร.กม. (${mslAssessment.floodedPct.toFixed(1)}%)</strong> | ลึกเฉลี่ย <strong>${mslAssessment.avgDepthFloodedM.toFixed(1)} ม.</strong> (สูงสุด ${mslAssessment.maxDepthM.toFixed(1)} ม.)</div>
+      <div class="citation-line">วิธีประเมิน: เปรียบเทียบ H_flood - Z_ground บนจุดภายในขอบเขตจริง (GeoThai/boundaries DOPA 210602 &amp; chingchai/OpenGISData-Thailand) ร่วมกับ ${demData?._meta?.source || 'Copernicus DEM GLO-90'}</div>
     </div>
 
     <div style="margin-top:8px;">
@@ -211,6 +211,8 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     'กรมชลประทาน (โครงการชลประทานระยอง) / ONWR / อบจ.ระยอง. ข้อมูลอ่างเก็บน้ำหนองปลาไหล และอ่างเก็บน้ำดอกกราย — <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">https://www.rid.go.th</a>',
     'กรมทางหลวง. ระบบบริหารจัดการภัยพิบัติกรมทางหลวง (HDMS) และทางหลวงหมายเลข 3138 — <a href="https://hdms.doh.go.th" target="_blank" rel="noopener noreferrer">https://hdms.doh.go.th</a>',
     'ฐานข้อมูลพิกัดสถานที่ราชการและชุมชนท้องถิ่น: yellowpages.co.th (อบต.ตาสิทธิ์), watthaifinder.com (วัดคลองกรำ ม.1), noplink.com (ม.2, ม.4), moph.go.th / healthserv.net (รพ.สต.หนองค้างคาว ม.3), Wikipedia (ทต.จอมพลเจ้าพระยา), และ rayongtouristpolice.com (สถิติประชากร ต.ตาสิทธิ์ ~10,116 คน).',
+    'แนวเขตตำบลตาสิทธิ์ (รหัส DOPA 210602) และพื้นที่อ้างอิง 63.70 ตร.กม.: GeoThai/boundaries (subdistricts.geojson) & chingchai/OpenGISData-Thailand.',
+    'ข้อมูลระดับสูงภูมิประเทศ (24–200 ม.รทก. / m MSL): Copernicus DEM GLO-90 via Open-Meteo Elevation API (https://api.open-meteo.com/v1/elevation).',
     'แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.'
   ];
 

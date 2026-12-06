@@ -22,10 +22,10 @@ async function loadJson(path) {
   return res.json();
 }
 
-function evaluateScenario(grid, tasitParams, simParams, demData, mutateGrid = false) {
+function evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, mutateGrid = false) {
   const rainfall = computeRainfallAndEws(tasitParams, simParams);
   const basin = evaluateBasinHydrology(tasitParams, simParams, rainfall);
-  const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams, demData);
+  const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams, demData, boundaryGeoJson);
   runOverland2dSimulation(targetGrid, simParams, rainfall);
   const ahp = computeAhpFloodRisk(targetGrid, tasitParams, basin, simParams, rainfall);
   return { rainfall, basin, ahp };
@@ -34,19 +34,21 @@ function evaluateScenario(grid, tasitParams, simParams, demData, mutateGrid = fa
 async function initApp() {
   const statusBannerEl = document.getElementById('data-status-banner');
   try {
-    const [tasitParams, checklists, demData] = await Promise.all([
+    const [tasitParams, checklists, demData, boundaryGeoJson] = await Promise.all([
       loadJson('./data/tasit_parameters.json'),
       loadJson('./data/action_checklists.json'),
-      loadJson('./data/tasit_dem_elevation.json')
+      loadJson('./data/tasit_dem_elevation.json'),
+      loadJson('./data/tasit_boundary.geojson')
     ]);
 
-    const grid = buildSpatialGrid(tasitParams, demData);
+    const grid = buildSpatialGrid(tasitParams, demData, boundaryGeoJson);
     const gisMap = new TasitGisMap(
       document.getElementById('gis-map'),
       document.getElementById('feature-inspector'),
       document.getElementById('coords-readout'),
       tasitParams,
       demData,
+      boundaryGeoJson,
       grid
     );
     const actionCenter = new FloodActionCenter(
@@ -64,7 +66,7 @@ async function initApp() {
       custom_intensity_mmhr: 0,
       custom_rain_24h_mm: 0
     };
-    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, false);
+    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, boundaryGeoJson, false);
 
     const inputs = {
       scenarioMode: document.getElementById('input-scenario-mode'),
@@ -134,7 +136,7 @@ async function initApp() {
     function updateMslOnly() {
       const floodLevelMsl = Number(inputs.floodMsl.value);
       valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
-      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl);
+      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
       gisMap.setData(grid, lastSimState, mslAssessment);
       renderMslAssessmentPanel(mslPanelEl, mslAssessment, demData);
     }
@@ -167,10 +169,10 @@ async function initApp() {
       valueLabels.suds.textContent = `-${simParams.suds_cn_reduction} CN`;
       valueLabels.detention.textContent = `${(simParams.detention_volume_m3 / 1000).toFixed(0)} พัน ลบ.ม.`;
 
-      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, true);
+      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, true);
       const floodLevelMsl = Number(inputs.floodMsl.value);
       valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
-      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl);
+      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
 
       gisMap.setData(grid, lastSimState, mslAssessment);
       renderSimulationOutputs(outputEls, lastSimState, baselineState, tasitParams);

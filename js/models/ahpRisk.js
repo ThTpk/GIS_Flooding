@@ -115,7 +115,8 @@ export function computeAhpFloodRisk(grid, tasitParams, basinHydro, simParams, ra
   };
 
   const villageSummaries = villagePoints.map((v) => {
-    const vCells = grid.cells.filter((c) => c.villageId === v.id);
+    const insideCells = grid.cells.filter((c) => c.inTasitBoundary && c.villageId === v.id);
+    const vCells = insideCells.length ? insideCells : grid.cells.filter((c) => c.villageId === v.id);
     const avgFsi = vCells.length
       ? vCells.reduce((s, c) => s + c.fsiScore, 0) / vCells.length
       : 2.5;

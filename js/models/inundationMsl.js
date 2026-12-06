@@ -1,18 +1,16 @@
 /**
  * inundationMsl.js
  * โมดูลประเมินพื้นที่น้ำท่วมตามระดับความสูงจากระดับน้ำทะเลปานกลาง (m MSL / ม.รทก.)
- * อ้างอิงความสูงจาก Copernicus DEM GLO-90 (tasit_dem_elevation.json)
+ * คำนวณสถิติเฉพาะพื้นที่ภายในแนวเขตจริง ต.ตาสิทธิ์ (tasit_boundary.geojson, 63.70 ตร.กม.)
  */
 
-/**
- * ประเมินผลกระทบน้ำท่วม ณ ระดับน้ำทะเลปานกลาง floodLevelMsl (เมตร รทก.)
- */
-export function assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl) {
+export function assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl) {
   const H = Number(floodLevelMsl);
   const vElevMap = demData?.verified_points_msl || {};
+  const refAreaSqkm = boundaryGeoJson?.metadata?.area_sqkm_ref || 63.7;
 
-  // 1. ประเมินรายกริดเซลล์
-  let floodedCells = 0;
+  let boundaryCells = 0;
+  let floodedBoundaryCells = 0;
   let maxDepthM = 0;
   let sumDepthFlooded = 0;
 
@@ -20,18 +18,22 @@ export function assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl)
     const depth = Math.max(0, H - cell.elevationM);
     cell.mslFloodDepthM = depth;
     cell.isFloodedByMsl = depth > 0;
-    if (depth > 0) {
-      floodedCells++;
-      sumDepthFlooded += depth;
-      if (depth > maxDepthM) maxDepthM = depth;
+
+    if (cell.inTasitBoundary) {
+      boundaryCells++;
+      if (depth > 0) {
+        floodedBoundaryCells++;
+        sumDepthFlooded += depth;
+        if (depth > maxDepthM) maxDepthM = depth;
+      }
     }
   }
 
-  const totalCells = grid.cells.length || 1;
-  const floodedPct = (floodedCells / totalCells) * 100;
-  const avgDepthFloodedM = floodedCells > 0 ? sumDepthFlooded / floodedCells : 0;
+  const totalCells = boundaryCells || grid.cells.length || 1;
+  const floodedPct = (floodedBoundaryCells / totalCells) * 100;
+  const estimatedFloodedSqkm = (floodedPct / 100) * refAreaSqkm;
+  const avgDepthFloodedM = floodedBoundaryCells > 0 ? sumDepthFlooded / floodedBoundaryCells : 0;
 
-  // 2. ประเมินรายจุดอ้างอิงจริงทั้ง 9 จุด (เรียงจากระดับพื้นดินต่ำสุด -> สูงสุด)
   const verifiedAssessment = tasitParams.spatial_reference.verified_points
     .map((pt) => {
       const groundMsl = Number(vElevMap[pt.id] ?? 0);
@@ -53,10 +55,9 @@ export function assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl)
     })
     .sort((a, b) => a.groundMsl - b.groundMsl);
 
-  // 3. ประเมินสัดส่วนพื้นที่ถูกน้ำท่วมรายหมู่บ้าน (ม.1–ม.4)
   const villagePoints = tasitParams.spatial_reference.verified_points.filter((p) => p.category === 'village');
   const villageInundation = villagePoints.map((v) => {
-    const vCells = grid.cells.filter((c) => c.villageId === v.id);
+    const vCells = grid.cells.filter((c) => c.inTasitBoundary && c.villageId === v.id);
     const vFlooded = vCells.filter((c) => c.isFloodedByMsl);
     const pct = vCells.length ? (vFlooded.length / vCells.length) * 100 : 0;
     const minGround = vCells.length ? Math.min(...vCells.map((c) => c.elevationM)) : 0;
@@ -79,9 +80,11 @@ export function assessInundationByMsl(grid, tasitParams, demData, floodLevelMsl)
 
   return {
     floodLevelMsl: H,
-    floodedCells,
+    floodedCells: floodedBoundaryCells,
     totalCells,
     floodedPct,
+    refAreaSqkm,
+    estimatedFloodedSqkm,
     maxDepthM,
     avgDepthFloodedM,
     verifiedAssessment,

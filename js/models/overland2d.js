@@ -1,10 +1,73 @@
 /**
  * overland2d.js
  * แบบจำลอง Simplified 2D Flow Direction (D8), TWI และ Overland Accumulation บนพื้นที่จริง อบต.ตาสิทธิ์
- * ใช้ข้อมูลความสูง DEM จริง (Copernicus DEM GLO-90, m MSL) จาก data/tasit_dem_elevation.json
+ * ใช้ข้อมูลความสูง DEM จริง 24x25 (Copernicus DEM GLO-90, m MSL) และตัดขอบเขตจริงจาก tasit_boundary.geojson
  */
 
 import { clamp, computeScsCnRunoff } from './hydrology.js';
+
+export function extractBoundaryRings(boundaryGeoJson) {
+  const rings = [];
+  if (!boundaryGeoJson?.features) return rings;
+  for (const feat of boundaryGeoJson.features) {
+    const geom = feat.geometry;
+    if (!geom) continue;
+    if (geom.type === 'Polygon' && geom.coordinates?.[0]) {
+      rings.push(geom.coordinates[0]);
+    } else if (geom.type === 'MultiPolygon') {
+      for (const poly of geom.coordinates || []) {
+        if (poly?.[0]) rings.push(poly[0]);
+      }
+    }
+  }
+  return rings;
+}
+
+export function pointInRing(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1];
+    const xj = ring[j][0], yj = ring[j][1];
+    const intersect = ((yi > lat) !== (yj > lat)) &&
+      (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+export function pointInBoundary(lng, lat, rings) {
+  if (!rings || rings.length === 0) return true;
+  return rings.some((ring) => pointInRing(lng, lat, ring));
+}
+
+/**
+ * Bilinear Interpolation จากตารางกริด (24x25) ที่จุดพิกัดใดๆ (lat, lng)
+ */
+export function bilinearSample(grid, lat, lng, accessor) {
+  const { min_lng, max_lng, min_lat, max_lat } = grid.bounds;
+  const dLng = (max_lng - min_lng) / grid.cols;
+  const dLat = (max_lat - min_lat) / grid.rows;
+
+  const colF = clamp((lng - min_lng) / dLng - 0.5, 0, grid.cols - 1);
+  const rowF = clamp((max_lat - lat) / dLat - 0.5, 0, grid.rows - 1);
+
+  const c0 = Math.floor(colF);
+  const r0 = Math.floor(rowF);
+  const c1 = Math.min(grid.cols - 1, c0 + 1);
+  const r1 = Math.min(grid.rows - 1, r0 + 1);
+
+  const tx = colF - c0;
+  const ty = rowF - r0;
+
+  const v00 = accessor(grid.cells[r0 * grid.cols + c0]);
+  const v10 = accessor(grid.cells[r0 * grid.cols + c1]);
+  const v01 = accessor(grid.cells[r1 * grid.cols + c0]);
+  const v11 = accessor(grid.cells[r1 * grid.cols + c1]);
+
+  const top = v00 * (1 - tx) + v10 * tx;
+  const bot = v01 * (1 - tx) + v11 * tx;
+  return top * (1 - ty) + bot * ty;
+}
 
 function distPointToSegment(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
@@ -15,20 +78,21 @@ function distPointToSegment(px, py, x1, y1, x2, y2) {
 }
 
 /**
- * สร้างตารางกริดบนขอบเขตพิกัดจริง โดยอ่านความสูง m MSL จาก tasit_dem_elevation.json
+ * สร้างตารางกริดบนขอบเขตพิกัดจริง โดยอ่านความสูง m MSL (24x25) และเช็ก Point-in-Polygon ในแนวเขต ต.ตาสิทธิ์
  */
-export function buildSpatialGrid(tasitParams, demData = null) {
+export function buildSpatialGrid(tasitParams, demData = null, boundaryGeoJson = null) {
   const cols = demData?.cols || 24;
-  const rows = demData?.rows || 20;
-  const cellSizeM = 650;
+  const rows = demData?.rows || 25;
+  const cellSizeM = 600;
 
   const bounds = demData?.bounds || {
-    min_lng: 101.182,
-    max_lng: 101.294,
+    min_lng: 101.168,
+    max_lng: 101.296,
     min_lat: 12.888,
-    max_lat: 13.088
+    max_lat: 13.092
   };
 
+  const boundaryRings = extractBoundaryRings(boundaryGeoJson);
   const polylines = tasitParams.spatial_reference.demo_schematic_polylines;
   const canals = polylines.canals || [];
   const verifiedVillages = tasitParams.spatial_reference.verified_points.filter((p) => p.category === 'village');
@@ -50,6 +114,7 @@ export function buildSpatialGrid(tasitParams, demData = null) {
       const idx = r * cols + c;
       const lng = bounds.min_lng + (c + 0.5) * dLng;
       const lat = bounds.max_lat - (r + 0.5) * dLat;
+      const inTasitBoundary = pointInBoundary(lng, lat, boundaryRings);
 
       let minDistDeg = Infinity;
       for (const canal of canals) {
@@ -73,7 +138,6 @@ export function buildSpatialGrid(tasitParams, demData = null) {
       }
       const zone = villageZoneMap[nearestVillage.id] || zones[0];
 
-      // ใช้ค่า DEM จริง (m MSL) หากโหลดสำเร็จ มิฉะนั้นใช้ค่าสังเขปสำรอง
       let elevationM;
       let isRealDem = false;
       if (demData?.grid_elevations_msl && demData.grid_elevations_msl.length === cols * rows) {
@@ -85,18 +149,24 @@ export function buildSpatialGrid(tasitParams, demData = null) {
       }
 
       let lulcClass = 'agriculture_row';
+      let lulcNumeric = 3;
       let hsg = zone.default_hsg || 'B';
       if (distToCanalM < 250) {
         lulcClass = 'residential_medium';
+        lulcNumeric = 3;
       } else if (nearestVillage.id === 'moo3_nong_khang_khao') {
         lulcClass = 'industrial';
+        lulcNumeric = 5;
         hsg = 'C';
       } else if (nearestVillage.id === 'moo1_khlong_kram' && minVDist < 0.018) {
         lulcClass = 'residential_dense';
+        lulcNumeric = 4;
       } else if (nearestVillage.id === 'moo2_khao_rakhang' && lat > 13.045) {
         lulcClass = 'forest_good';
+        lulcNumeric = 1;
       } else if (nearestVillage.id === 'moo4_noen_samran' && minVDist < 0.015) {
         lulcClass = 'residential_dense';
+        lulcNumeric = 4;
       }
 
       cells.push({
@@ -107,6 +177,7 @@ export function buildSpatialGrid(tasitParams, demData = null) {
         lat,
         dLng,
         dLat,
+        inTasitBoundary,
         elevationM,
         isRealDem,
         slopePct: 0.5,
@@ -116,6 +187,7 @@ export function buildSpatialGrid(tasitParams, demData = null) {
         zoneId: zone.id,
         zoneBaseCn: zone.composite_cn_amc2,
         lulcClass,
+        lulcNumeric,
         hsg,
         cellAreaM2: cellSizeM * cellSizeM,
         d8TargetIndex: -1,
@@ -182,6 +254,7 @@ export function buildSpatialGrid(tasitParams, demData = null) {
     rows,
     cellSizeM,
     bounds,
+    boundaryRings,
     minMsl: demData?.min_msl ?? Math.min(...cells.map((c) => c.elevationM)),
     maxMsl: demData?.max_msl ?? Math.max(...cells.map((c) => c.elevationM)),
     cells,

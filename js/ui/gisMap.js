@@ -1,19 +1,140 @@
 /**
  * gisMap.js
  * แผนที่ GIS จริงของพื้นที่ อบต.ตาสิทธิ์ ด้วย Leaflet (OSM / Esri Satellite / OpenTopoMap)
- * รองรับการเปิด-ปิด Layer: ความสูงพื้นที่ (m MSL), พื้นที่น้ำท่วมตามระดับ ม.รทก., AHP FSI 5 ระดับ, จุดอ้างอิงจริง 9 จุด, อ่างเก็บน้ำ, คลอง/ทล.3138/D8, LULC, TWI
+ * - แนวเขตจริง ต.ตาสิทธิ์ (Polyline / GeoJSON รหัส DOPA 210602)
+ * - ผืนความสูงและชั้นข้อมูลแบบ Smooth Bilinear Interpolated Raster (L.imageOverlay ตัดขอบตามแนวเขตจริง ไม่มี L.rectangle)
+ * - เส้นชั้นความสูง Contour Lines (ทุก 10 ม.รทก.) และแนวขอบน้ำท่วม (Flood Shoreline) ด้วย Marching Squares
  */
 
+import { bilinearSample, pointInBoundary } from '../models/overland2d.js';
+
+function latToMercY(latDeg) {
+  const rad = (latDeg * Math.PI) / 180;
+  return Math.log(Math.tan(Math.PI / 4 + rad / 2));
+}
+
+function mercYToLat(y) {
+  return (360 / Math.PI) * (Math.atan(Math.exp(y)) - Math.PI / 4);
+}
+
+function lerpColor(c1, c2, t) {
+  const k = Math.max(0, Math.min(1, t));
+  return [
+    Math.round(c1[0] + (c2[0] - c1[0]) * k),
+    Math.round(c1[1] + (c2[1] - c1[1]) * k),
+    Math.round(c1[2] + (c2[2] - c1[2]) * k)
+  ];
+}
+
+function sampleColorRamp(stops, val) {
+  if (val <= stops[0][0]) return stops[0][1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [v0, c0] = stops[i];
+    const [v1, c1] = stops[i + 1];
+    if (val <= v1) {
+      return lerpColor(c0, c1, (val - v0) / (v1 - v0 || 1));
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+
+const DEM_COLOR_STOPS = [
+  [24,  [14, 165, 233]],  // ฟ้าเข้ม (ลุ่มต่ำมาก)
+  [50,  [34, 197, 94]],   // เขียว
+  [70,  [132, 204, 22]],  // เขียวอ่อน
+  [90,  [234, 179, 8]],   // เหลือง
+  [115, [249, 115, 22]],  // ส้ม
+  [160, [185, 28, 28]]    // แดงเข้ม (เนินเขาสูง)
+];
+
+const FSI_COLOR_STOPS = [
+  [1.0, [34, 197, 94]],
+  [2.0, [132, 204, 22]],
+  [3.0, [234, 179, 8]],
+  [4.0, [249, 115, 22]],
+  [5.0, [239, 68, 68]]
+];
+
+const LULC_COLOR_STOPS = [
+  [1.0, [21, 128, 61]],   // ป่าชุมชน
+  [2.0, [101, 163, 13]],  // สวน/เกษตร
+  [3.0, [163, 230, 53]],  // พืชไร่/ชุมชนปานกลาง
+  [4.0, [244, 114, 182]], // ชุมชนหนาแน่น
+  [5.0, [100, 116, 139]]  // อุตสาหกรรม/EEC
+];
+
+/**
+ * Marching Squares สำหรับสกัดเส้นชั้นความสูง (Contour Segments) ที่ระดับ threshold
+ */
+function buildContourPolylines(field, fineRows, fineCols, lats, lngs, threshold, boundaryRings) {
+  const segs = [];
+  const interp = (a, b, va, vb) => {
+    const denom = vb - va;
+    if (Math.abs(denom) < 1e-9) return (a + b) * 0.5;
+    const t = Math.max(0, Math.min(1, (threshold - va) / denom));
+    return a + (b - a) * t;
+  };
+
+  for (let r = 0; r < fineRows - 1; r++) {
+    const lat0 = lats[r];
+    const lat1 = lats[r + 1];
+    for (let c = 0; c < fineCols - 1; c++) {
+      const lng0 = lngs[c];
+      const lng1 = lngs[c + 1];
+
+      const vTL = field[r * fineCols + c];
+      const vTR = field[r * fineCols + (c + 1)];
+      const vBR = field[(r + 1) * fineCols + (c + 1)];
+      const vBL = field[(r + 1) * fineCols + c];
+
+      const idx =
+        (vTL >= threshold ? 8 : 0) |
+        (vTR >= threshold ? 4 : 0) |
+        (vBR >= threshold ? 2 : 0) |
+        (vBL >= threshold ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+
+      const top = [lat0, interp(lng0, lng1, vTL, vTR)];
+      const right = [interp(lat0, lat1, vTR, vBR), lng1];
+      const bot = [lat1, interp(lng0, lng1, vBL, vBR)];
+      const left = [interp(lat0, lat1, vTL, vBL), lng0];
+
+      const pairs = [];
+      switch (idx) {
+        case 1: case 14: pairs.push([left, bot]); break;
+        case 2: case 13: pairs.push([bot, right]); break;
+        case 3: case 12: pairs.push([left, right]); break;
+        case 4: case 11: pairs.push([top, right]); break;
+        case 5: pairs.push([left, top], [bot, right]); break;
+        case 6: case 9: pairs.push([top, bot]); break;
+        case 7: case 8: pairs.push([left, top]); break;
+        case 10: pairs.push([top, right], [left, bot]); break;
+      }
+
+      for (const [p1, p2] of pairs) {
+        const midLat = (p1[0] + p2[0]) * 0.5;
+        const midLng = (p1[1] + p2[1]) * 0.5;
+        if (!boundaryRings?.length || pointInBoundary(midLng, midLat, boundaryRings)) {
+          segs.push([p1, p2]);
+        }
+      }
+    }
+  }
+  return segs;
+}
+
 export class TasitGisMap {
-  constructor(mapContainerEl, inspectorEl, coordsReadoutEl, tasitParams, demData, grid) {
+  constructor(mapContainerEl, inspectorEl, coordsReadoutEl, tasitParams, demData, boundaryGeoJson, grid) {
     this.container = mapContainerEl;
     this.inspectorEl = inspectorEl;
     this.coordsReadoutEl = coordsReadoutEl;
     this.tasitParams = tasitParams;
     this.demData = demData;
+    this.boundaryGeoJson = boundaryGeoJson;
     this.grid = grid;
 
     this.layers = {
+      boundary_tasit: true,
       dem_elevation_msl: true,
       inundation_msl: true,
       flood_risk_heatmap: false,
@@ -30,8 +151,154 @@ export class TasitGisMap {
     this.basemaps = {};
     this.activeBasemapKey = 'osm';
     this.overlayGroups = {};
+    this.boundaryBounds = null;
+    this.rasterCache = null;
 
+    this._initRasterLookup();
     this._initLeaflet();
+  }
+
+  /**
+   * เตรียมตารางพิกัด Mercator + Bilinear Weights และ Mask ตัดขอบแนวเขต ต.ตาสิทธิ์ ครั้งเดียวเพื่อเรนเดอร์ Raster เรียบเนียนความเร็วสูง
+   */
+  _initRasterLookup() {
+    const W = 540;
+    const H = 560;
+    const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
+    const yMercMin = latToMercY(min_lat);
+    const yMercMax = latToMercY(max_lat);
+
+    // สร้าง Mask จากแนวเขตจริงใน Canvas
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = W;
+    maskCanvas.height = H;
+    const mctx = maskCanvas.getContext('2d');
+    mctx.clearRect(0, 0, W, H);
+
+    if (this.grid.boundaryRings && this.grid.boundaryRings.length > 0) {
+      mctx.fillStyle = '#000000';
+      mctx.beginPath();
+      for (const ring of this.grid.boundaryRings) {
+        ring.forEach(([lon, lat], i) => {
+          const px = ((lon - min_lng) / (max_lng - min_lng)) * (W - 1);
+          const py = ((yMercMax - latToMercY(lat)) / (yMercMax - yMercMin)) * (H - 1);
+          if (i === 0) mctx.moveTo(px, py);
+          else mctx.lineTo(px, py);
+        });
+        mctx.closePath();
+      }
+      mctx.fill();
+    } else {
+      mctx.fillStyle = '#000000';
+      mctx.fillRect(0, 0, W, H);
+    }
+
+    const maskPixels = mctx.getImageData(0, 0, W, H).data;
+    const activeIndices = [];
+    const cols = this.grid.cols;
+    const rows = this.grid.rows;
+    const dLng = (max_lng - min_lng) / cols;
+    const dLat = (max_lat - min_lat) / rows;
+
+    const total = W * H;
+    const c0Arr = new Uint8Array(total);
+    const c1Arr = new Uint8Array(total);
+    const r0Arr = new Uint8Array(total);
+    const r1Arr = new Uint8Array(total);
+    const txArr = new Float32Array(total);
+    const tyArr = new Float32Array(total);
+    const elevArr = new Float32Array(total);
+
+    for (let py = 0; py < H; py++) {
+      const yMerc = yMercMax - (py / (H - 1)) * (yMercMax - yMercMin);
+      const lat = mercYToLat(yMerc);
+      const rowF = Math.max(0, Math.min(rows - 1, (max_lat - lat) / dLat - 0.5));
+      const r0 = Math.floor(rowF);
+      const r1 = Math.min(rows - 1, r0 + 1);
+      const ty = rowF - r0;
+
+      for (let px = 0; px < W; px++) {
+        const pIdx = py * W + px;
+        if (maskPixels[pIdx * 4 + 3] < 64) continue;
+        activeIndices.push(pIdx);
+
+        const lng = min_lng + (px / (W - 1)) * (max_lng - min_lng);
+        const colF = Math.max(0, Math.min(cols - 1, (lng - min_lng) / dLng - 0.5));
+        const c0 = Math.floor(colF);
+        const c1 = Math.min(cols - 1, c0 + 1);
+        const tx = colF - c0;
+
+        c0Arr[pIdx] = c0;
+        c1Arr[pIdx] = c1;
+        r0Arr[pIdx] = r0;
+        r1Arr[pIdx] = r1;
+        txArr[pIdx] = tx;
+        tyArr[pIdx] = ty;
+
+        const v00 = this.grid.cells[r0 * cols + c0].elevationM;
+        const v10 = this.grid.cells[r0 * cols + c1].elevationM;
+        const v01 = this.grid.cells[r1 * cols + c0].elevationM;
+        const v11 = this.grid.cells[r1 * cols + c1].elevationM;
+        elevArr[pIdx] = (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+      }
+    }
+
+    // สร้างข้อมูล Contour grid ละเอียด (96x100) สำหรับ Marching Squares
+    const fCols = 96;
+    const fRows = 100;
+    const fLats = [];
+    const fLngs = [];
+    for (let r = 0; r < fRows; r++) fLats.push(max_lat - (r / (fRows - 1)) * (max_lat - min_lat));
+    for (let c = 0; c < fCols; c++) fLngs.push(min_lng + (c / (fCols - 1)) * (max_lng - min_lng));
+    const fDem = new Float32Array(fRows * fCols);
+    for (let r = 0; r < fRows; r++) {
+      for (let c = 0; c < fCols; c++) {
+        fDem[r * fCols + c] = bilinearSample(this.grid, fLats[r], fLngs[c], (cell) => cell.elevationM);
+      }
+    }
+
+    this.rasterCache = {
+      W, H, cols, activeIndices, maskPixels,
+      c0Arr, c1Arr, r0Arr, r1Arr, txArr, tyArr, elevArr,
+      workCanvas: maskCanvas,
+      workCtx: mctx,
+      staticDemUrl: null,
+      staticDemContours: null,
+      contourGrid: { fCols, fRows, fLats, fLngs, fDem }
+    };
+  }
+
+  _buildRasterDataUrl(pixelColorFn) {
+    const rc = this.rasterCache;
+    const imgData = rc.workCtx.createImageData(rc.W, rc.H);
+    const data = imgData.data;
+
+    for (let i = 0; i < rc.activeIndices.length; i++) {
+      const pIdx = rc.activeIndices[i];
+      const rgba = pixelColorFn(pIdx, rc);
+      if (!rgba || rgba[3] === 0) continue;
+      const off = pIdx * 4;
+      data[off] = rgba[0];
+      data[off + 1] = rgba[1];
+      data[off + 2] = rgba[2];
+      data[off + 3] = rgba[3];
+    }
+
+    rc.workCtx.putImageData(imgData, 0, 0);
+    return rc.workCanvas.toDataURL('image/png');
+  }
+
+  _sampleBilinearOnPixel(pIdx, accessor) {
+    const rc = this.rasterCache;
+    const cols = rc.cols;
+    const c0 = rc.c0Arr[pIdx], c1 = rc.c1Arr[pIdx];
+    const r0 = rc.r0Arr[pIdx], r1 = rc.r1Arr[pIdx];
+    const tx = rc.txArr[pIdx], ty = rc.tyArr[pIdx];
+    const v00 = accessor(this.grid.cells[r0 * cols + c0]);
+    const v10 = accessor(this.grid.cells[r0 * cols + c1]);
+    const v01 = accessor(this.grid.cells[r1 * cols + c0]);
+    const v11 = accessor(this.grid.cells[r1 * cols + c1]);
+    return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
   }
 
   _initLeaflet() {
@@ -66,7 +333,6 @@ export class TasitGisMap {
 
     L.control.scale({ metric: true, imperial: false }).addTo(this.map);
 
-    // สร้าง LayerGroup สำหรับแต่ละชั้นข้อมูลที่เปิด-ปิดได้
     for (const key of Object.keys(this.layers)) {
       this.overlayGroups[key] = L.layerGroup();
       if (this.layers[key]) {
@@ -74,11 +340,20 @@ export class TasitGisMap {
       }
     }
 
+    // วาดขอบเขตจริง ต.ตาสิทธิ์ (Polyline/GeoJSON) และ Fit View พอดีพื้นที่ อบต.ตาสิทธิ์
+    if (this.boundaryGeoJson) {
+      const geoLayer = L.geoJSON(this.boundaryGeoJson);
+      this.boundaryBounds = geoLayer.getBounds();
+      this.map.fitBounds(this.boundaryBounds, { padding: [20, 20] });
+    }
+
     this.map.on('mousemove', (e) => {
       if (this.coordsReadoutEl) {
         const elev = this._lookupElevationAt(e.latlng.lat, e.latlng.lng);
-        const elevText = elev !== null ? ` | ความสูง ~${elev.toFixed(0)} ม.รทก.` : '';
-        this.coordsReadoutEl.textContent = `EPSG:4326 | ${e.latlng.lat.toFixed(5)}°N, ${e.latlng.lng.toFixed(5)}°E${elevText}`;
+        const inside = pointInBoundary(e.latlng.lng, e.latlng.lat, this.grid.boundaryRings);
+        const zoneTag = inside ? 'ในเขต ต.ตาสิทธิ์' : 'นอกเขต ต.ตาสิทธิ์';
+        const elevText = elev !== null ? ` | ความสูง ~${elev.toFixed(1)} ม.รทก.` : '';
+        this.coordsReadoutEl.textContent = `EPSG:4326 | ${e.latlng.lat.toFixed(5)}°N, ${e.latlng.lng.toFixed(5)}°E${elevText} (${zoneTag})`;
       }
     });
 
@@ -90,12 +365,8 @@ export class TasitGisMap {
   _lookupElevationAt(lat, lng) {
     if (!this.grid) return null;
     const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
-    const col = Math.floor(((lng - min_lng) / (max_lng - min_lng)) * this.grid.cols);
-    const row = Math.floor(((max_lat - lat) / (max_lat - min_lat)) * this.grid.rows);
-    if (col >= 0 && col < this.grid.cols && row >= 0 && row < this.grid.rows) {
-      return this.grid.cells[row * this.grid.cols + col].elevationM;
-    }
-    return null;
+    if (lng < min_lng || lng > max_lng || lat < min_lat || lat > max_lat) return null;
+    return bilinearSample(this.grid, lat, lng, (c) => c.elevationM);
   }
 
   setBasemap(key) {
@@ -125,8 +396,12 @@ export class TasitGisMap {
 
   resetView() {
     if (!this.map) return;
-    const center = this.tasitParams.spatial_reference.map_center;
-    this.map.setView([center.lat, center.lon], 12);
+    if (this.boundaryBounds) {
+      this.map.fitBounds(this.boundaryBounds, { padding: [20, 20] });
+    } else {
+      const center = this.tasitParams.spatial_reference.map_center;
+      this.map.setView([center.lat, center.lon], 12);
+    }
   }
 
   setData(grid, simState, mslAssessment) {
@@ -136,51 +411,56 @@ export class TasitGisMap {
     this.render();
   }
 
-  _elevationColor(elevM) {
-    // Hypsometric color ramp (23 - 179 m MSL)
-    if (elevM < 45) return '#0ea5e9';
-    if (elevM < 60) return '#22c55e';
-    if (elevM < 75) return '#84cc16';
-    if (elevM < 90) return '#eab308';
-    if (elevM < 110) return '#f97316';
-    return '#b91c1c';
-  }
-
-  _inundationDepthColor(depthM) {
-    if (depthM <= 0) return 'transparent';
-    if (depthM < 1.5) return '#38bdf8';
-    if (depthM < 5.0) return '#0284c7';
-    if (depthM < 12.0) return '#1d4ed8';
-    return '#312e81';
+  _inspectBoundary() {
+    const meta = this.boundaryGeoJson?.metadata || {};
+    this.inspectorEl.innerHTML = `
+      <div class="inspector-title">${meta.name_th || 'แนวเขตตำบลตาสิทธิ์'} <span class="badge-verified">ขอบเขตจริง DOPA ${meta.code || '210602'}</span></div>
+      <div class="inspector-meta">
+        <span>พื้นที่อ้างอิง: <strong>${meta.area_sqkm_ref || 63.7} ตร.กม.</strong></span>
+        <span>ขอบเขตดูแล: <strong>อบต.ตาสิทธิ์ ครอบคลุม ต.ตาสิทธิ์ นอกเขต ทต.จอมพลเจ้าพระยา</strong></span>
+      </div>
+      <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> GeoThai/boundaries (รหัส DOPA 210602) &amp; chingchai/OpenGISData-Thailand</p>
+    `;
   }
 
   _inspectCoordinate(lat, lng) {
     if (!this.grid) return;
     const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
-    const col = Math.floor(((lng - min_lng) / (max_lng - min_lng)) * this.grid.cols);
-    const row = Math.floor(((max_lat - lat) / (max_lat - min_lat)) * this.grid.rows);
-    if (col >= 0 && col < this.grid.cols && row >= 0 && row < this.grid.rows) {
-      const cell = this.grid.cells[row * this.grid.cols + col];
-      const village = this.simState?.ahp?.villageSummaries?.find((v) => v.id === cell.villageId) || null;
-      const lulcItem = this.tasitParams.hydrology_and_hydraulics.scs_cn_table_tr55.classes.find((c) => c.id === cell.lulcClass);
-      const floodLevel = this.mslAssessment?.floodLevelMsl ?? 0;
-      const mslStatus = cell.isFloodedByMsl
-        ? `<strong style="color:#1d4ed8">ท่วมลึก ${cell.mslFloodDepthM.toFixed(1)} ม.</strong> (ที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.)`
-        : `<strong style="color:#16a34a">พ้นน้ำ +${(cell.elevationM - floodLevel).toFixed(1)} ม.</strong>`;
+    if (lng < min_lng || lng > max_lng || lat < min_lat || lat > max_lat) return;
 
-      this.inspectorEl.innerHTML = `
-        <div class="inspector-title">จุดบนแผนที่ (${cell.lat.toFixed(4)}°N, ${cell.lng.toFixed(4)}°E) — ${village ? village.name : 'พื้นที่ลุ่มน้ำ'} <span class="badge-verified">DEM จริง m MSL</span></div>
-        <div class="inspector-meta">
-          <span>ความสูงพื้นที่: <strong>${cell.elevationM.toFixed(1)} ม.รทก. (m MSL)</strong></span>
-          <span>สถานะน้ำท่วม ม.รทก.: ${mslStatus}</span>
-          <span>FSI (AHP): <strong style="color:${cell.fsiClass?.color}">${cell.fsiScore?.toFixed(2)} (${cell.fsiClass?.label_th})</strong></span>
-          <span>ความลาดชัน: <strong>${cell.slopePct.toFixed(2)}%</strong></span>
-          <span>TWI: <strong>${cell.twi.toFixed(2)}</strong></span>
-          <span>LULC (สาธิต): <strong>${lulcItem?.name_th || cell.lulcClass}</strong></span>
-        </div>
-        <p class="inspector-note"><strong>แหล่งอ้างอิง DEM:</strong> ${this.demData?._meta?.source || 'Copernicus DEM GLO-90'} (${this.demData?._meta?.resolution_note || ''})</p>
-      `;
-    }
+    const elevM = bilinearSample(this.grid, lat, lng, (c) => c.elevationM);
+    const slopePct = bilinearSample(this.grid, lat, lng, (c) => c.slopePct);
+    const twiVal = bilinearSample(this.grid, lat, lng, (c) => c.twi);
+    const fsiVal = bilinearSample(this.grid, lat, lng, (c) => c.fsiScore || 2.5);
+    const inside = pointInBoundary(lng, lat, this.grid.boundaryRings);
+
+    // หาหมู่บ้านใกล้เคียงจาก cell ใกล้สุด
+    const dLng = (max_lng - min_lng) / this.grid.cols;
+    const dLat = (max_lat - min_lat) / this.grid.rows;
+    const col = Math.min(this.grid.cols - 1, Math.max(0, Math.floor((lng - min_lng) / dLng)));
+    const row = Math.min(this.grid.rows - 1, Math.max(0, Math.floor((max_lat - lat) / dLat)));
+    const cell = this.grid.cells[row * this.grid.cols + col];
+    const village = this.simState?.ahp?.villageSummaries?.find((v) => v.id === cell.villageId) || null;
+    const lulcItem = this.tasitParams.hydrology_and_hydraulics.scs_cn_table_tr55.classes.find((c) => c.id === cell.lulcClass);
+
+    const floodLevel = this.mslAssessment?.floodLevelMsl ?? 0;
+    const depthM = Math.max(0, floodLevel - elevM);
+    const mslStatus = depthM > 0
+      ? `<strong style="color:#1d4ed8">ท่วมลึก ${depthM.toFixed(1)} ม.</strong> (ที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.)`
+      : `<strong style="color:#16a34a">พ้นน้ำ +${(elevM - floodLevel).toFixed(1)} ม.</strong>`;
+
+    this.inspectorEl.innerHTML = `
+      <div class="inspector-title">พิกัด ${lat.toFixed(5)}°N, ${lng.toFixed(5)}°E (${inside ? 'ในเขต ต.ตาสิทธิ์' : 'นอกเขต ต.ตาสิทธิ์'}) — ${village ? village.name : ''} <span class="badge-verified">Bilinear DEM จริง m MSL</span></div>
+      <div class="inspector-meta">
+        <span>ความสูงพื้นที่: <strong>${elevM.toFixed(1)} ม.รทก. (m MSL)</strong></span>
+        <span>สถานะน้ำท่วม: ${mslStatus}</span>
+        <span>FSI (AHP): <strong>${fsiVal.toFixed(2)}</strong></span>
+        <span>ความลาดชัน: <strong>${slopePct.toFixed(2)}%</strong></span>
+        <span>TWI: <strong>${twiVal.toFixed(2)}</strong></span>
+        <span>LULC (สาธิต): <strong>${lulcItem?.name_th || cell.lulcClass}</strong></span>
+      </div>
+      <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${this.demData?._meta?.source || 'Copernicus DEM GLO-90'} &amp; ขอบเขต GeoThai/boundaries (DOPA 210602)</p>
+    `;
   }
 
   _inspectVerifiedPoint(pt) {
@@ -218,88 +498,117 @@ export class TasitGisMap {
   render() {
     if (!this.map || typeof window.L === 'undefined' || !this.grid) return;
     const L = window.L;
+    const rc = this.rasterCache;
+    const { min_lat, max_lat, min_lng, max_lng } = this.grid.bounds;
+    const imageBounds = [[min_lat, min_lng], [max_lat, max_lng]];
 
     Object.values(this.overlayGroups).forEach((g) => g.clearLayers());
 
-    const lulcColors = {
-      industrial: '#64748b',
-      residential_dense: '#f472b6',
-      residential_medium: '#fb923c',
-      agriculture_row: '#a3e635',
-      forest_good: '#15803d'
-    };
-
-    // 1. วาดกริดลงแต่ละ LayerGroup ที่เปิดได้
-    for (const cell of this.grid.cells) {
-      const cellBounds = [
-        [cell.lat - cell.dLat / 2, cell.lng - cell.dLng / 2],
-        [cell.lat + cell.dLat / 2, cell.lng + cell.dLng / 2]
-      ];
-
-      // Layer: ความสูงพื้นที่จากระดับน้ำทะเลปานกลาง (m MSL)
-      L.rectangle(cellBounds, {
-        stroke: true,
-        color: '#475569',
-        weight: 0.3,
-        opacity: 0.25,
-        fillColor: this._elevationColor(cell.elevationM),
-        fillOpacity: 0.42
+    // 1. Layer: เส้น Polyline ล้อมรอบขอบเขตจริง อบต.ตาสิทธิ์ (รหัส DOPA 210602)
+    if (this.boundaryGeoJson) {
+      L.geoJSON(this.boundaryGeoJson, {
+        style: {
+          color: '#7e22ce',
+          weight: 3.2,
+          opacity: 0.95,
+          fillColor: '#a855f7',
+          fillOpacity: 0.03
+        }
       })
-        .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
-        .bindTooltip(`ความสูง: ${cell.elevationM.toFixed(0)} ม.รทก.`, { sticky: true })
-        .addTo(this.overlayGroups.dem_elevation_msl);
-
-      // Layer: พื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (Flood Inundation @ H m MSL)
-      if (cell.isFloodedByMsl) {
-        L.rectangle(cellBounds, {
-          stroke: true,
-          color: '#1e3a8a',
-          weight: 0.6,
-          opacity: 0.55,
-          fillColor: this._inundationDepthColor(cell.mslFloodDepthM),
-          fillOpacity: 0.58
+        .bindTooltip('แนวเขตตำบลตาสิทธิ์ (รหัส DOPA 210602 | 63.70 ตร.กม. — นอกเขต ทต.จอมพลเจ้าพระยา)', { sticky: true })
+        .on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this._inspectBoundary();
         })
-          .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
-          .bindTooltip(`ท่วมลึก ~${cell.mslFloodDepthM.toFixed(1)} ม. (พื้นดิน ${cell.elevationM.toFixed(0)} ม.รทก.)`, { sticky: true })
-          .addTo(this.overlayGroups.inundation_msl);
-      }
-
-      // Layer: แผนที่ความเสี่ยง AHP FSI 5 ระดับ
-      if (cell.fsiClass) {
-        L.rectangle(cellBounds, {
-          stroke: false,
-          fillColor: cell.fsiClass.color,
-          fillOpacity: 0.46
-        })
-          .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
-          .addTo(this.overlayGroups.flood_risk_heatmap);
-      }
-
-      // Layer: การใช้ที่ดิน LULC (สาธิต)
-      L.rectangle(cellBounds, {
-        stroke: false,
-        fillColor: lulcColors[cell.lulcClass] || '#cbd5e1',
-        fillOpacity: 0.40
-      })
-        .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
-        .addTo(this.overlayGroups.land_use);
-
-      // Layer: ดัชนี TWI
-      const twiNorm = Math.min(1, Math.max(0, (cell.twi - 4) / 10));
-      L.rectangle(cellBounds, {
-        stroke: false,
-        fillColor: '#0284c7',
-        fillOpacity: 0.1 + twiNorm * 0.55
-      })
-        .on('click', () => this._inspectCoordinate(cell.lat, cell.lng))
-        .addTo(this.overlayGroups.twi_layer);
+        .addTo(this.overlayGroups.boundary_tasit);
     }
 
-    // 2. Layer: แนวคลองสังเขป, ทล.3138 และทิศทางไหล D8
+    // 2. Layer: ความสูงพื้นที่จากระดับน้ำทะเล (Smooth Interpolated Raster + Contour Lines ทุก 10 ม.รทก.)
+    if (!rc.staticDemUrl) {
+      rc.staticDemUrl = this._buildRasterDataUrl((pIdx) => {
+        const rgb = sampleColorRamp(DEM_COLOR_STOPS, rc.elevArr[pIdx]);
+        return [rgb[0], rgb[1], rgb[2], 145];
+      });
+    }
+    L.imageOverlay(rc.staticDemUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.dem_elevation_msl);
+
+    if (!rc.staticDemContours) {
+      const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
+      rc.staticDemContours = [];
+      for (let level = 30; level <= 190; level += 10) {
+        const segs = buildContourPolylines(fDem, fRows, fCols, fLats, fLngs, level, this.grid.boundaryRings);
+        if (segs.length > 0) rc.staticDemContours.push({ level, segs });
+      }
+    }
+    for (const { level, segs } of rc.staticDemContours) {
+      const isMajor = level % 20 === 0;
+      L.polyline(segs, {
+        color: isMajor ? '#334155' : '#64748b',
+        weight: isMajor ? 1.4 : 0.75,
+        opacity: isMajor ? 0.72 : 0.45,
+        interactive: isMajor
+      })
+        .bindTooltip(`เส้นชั้นความสูง ${level} ม.รทก. (m MSL)`, { sticky: true })
+        .addTo(this.overlayGroups.dem_elevation_msl);
+    }
+
+    // 3. Layer: พื้นที่น้ำท่วมตามระดับ ม.รทก. (Smooth Flood Surface + แนวขอบน้ำท่วม Flood Shoreline)
+    const floodLevel = this.mslAssessment?.floodLevelMsl ?? 72;
+    const floodUrl = this._buildRasterDataUrl((pIdx) => {
+      const depth = floodLevel - rc.elevArr[pIdx];
+      if (depth <= 0) return null;
+      const rgb = sampleColorRamp([
+        [0, [56, 189, 248]],
+        [4, [2, 132, 199]],
+        [12, [29, 78, 216]],
+        [25, [49, 46, 129]]
+      ], depth);
+      return [rgb[0], rgb[1], rgb[2], 172];
+    });
+    L.imageOverlay(floodUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.inundation_msl);
+
+    const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
+    const shorelineSegs = buildContourPolylines(fDem, fRows, fCols, fLats, fLngs, floodLevel, this.grid.boundaryRings);
+    if (shorelineSegs.length > 0) {
+      L.polyline(shorelineSegs, {
+        color: '#1e3a8a',
+        weight: 2.3,
+        opacity: 0.92
+      })
+        .bindTooltip(`แนวขอบเขตน้ำท่วมที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.`, { sticky: true })
+        .addTo(this.overlayGroups.inundation_msl);
+    }
+
+    // 4. Layer: แผนที่ความเสี่ยง AHP FSI 5 ระดับ (Smooth Bilinear Raster)
+    const fsiUrl = this._buildRasterDataUrl((pIdx) => {
+      const fsi = this._sampleBilinearOnPixel(pIdx, (c) => c.fsiScore || 2.5);
+      const rgb = sampleColorRamp(FSI_COLOR_STOPS, fsi);
+      return [rgb[0], rgb[1], rgb[2], 148];
+    });
+    L.imageOverlay(fsiUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.flood_risk_heatmap);
+
+    // 5. Layer: การใช้ที่ดิน LULC (สาธิต — Smooth Raster)
+    const lulcUrl = this._buildRasterDataUrl((pIdx) => {
+      const val = this._sampleBilinearOnPixel(pIdx, (c) => c.lulcNumeric || 3);
+      const rgb = sampleColorRamp(LULC_COLOR_STOPS, val);
+      return [rgb[0], rgb[1], rgb[2], 130];
+    });
+    L.imageOverlay(lulcUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.land_use);
+
+    // 6. Layer: ดัชนี TWI (Smooth Raster)
+    const twiUrl = this._buildRasterDataUrl((pIdx) => {
+      const twi = this._sampleBilinearOnPixel(pIdx, (c) => c.twi || 6);
+      const t = Math.min(1, Math.max(0, (twi - 4) / 10));
+      return [14, 165, 233, Math.round(35 + t * 155)];
+    });
+    L.imageOverlay(twiUrl, imageBounds, { interactive: false }).addTo(this.overlayGroups.twi_layer);
+
+    // 7. Layer: แนวคลองสังเขป, ทล.3138 และทิศทางไหล D8
     const polylines = this.tasitParams.spatial_reference.demo_schematic_polylines;
     for (const hwy of polylines.highways) {
-      L.polyline(hwy.coordinates, { color: '#44403c', weight: 4, dashArray: '8, 5' })
-        .on('click', () => {
+      L.polyline(hwy.coordinates, { color: '#44403c', weight: 3.8, dashArray: '8, 5' })
+        .on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
           this.inspectorEl.innerHTML = `
             <div class="inspector-title">${hwy.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
             <div class="inspector-meta"><span>บทบาท: <strong>${hwy.role}</strong></span></div>
@@ -312,9 +621,10 @@ export class TasitGisMap {
     for (const canal of polylines.canals) {
       L.polyline(canal.coordinates, {
         color: canal.id.includes('pluak') ? '#0284c7' : '#38bdf8',
-        weight: canal.id.includes('pluak') ? 4.5 : 3.2
+        weight: canal.id.includes('pluak') ? 4.2 : 3.0
       })
-        .on('click', () => {
+        .on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
           this.inspectorEl.innerHTML = `
             <div class="inspector-title">${canal.name_th} <span class="badge-demo">Demo / Schematic Geometry</span></div>
             <p class="inspector-note">${polylines.warning_th}</p>
@@ -323,13 +633,13 @@ export class TasitGisMap {
         .addTo(this.overlayGroups.canal_flow);
     }
 
-    // ลูกศรทิศทางการไหล D8 บนกริด
     for (const cell of this.grid.cells) {
+      if (!cell.inTasitBoundary) continue;
       if (cell.row % 2 !== 0 || cell.col % 2 !== 0) continue;
       const [vx, vy] = cell.flowVec;
       if (vx === 0 && vy === 0) continue;
-      const endLat = cell.lat - vy * 0.0038;
-      const endLng = cell.lng + vx * 0.0038;
+      const endLat = cell.lat - vy * 0.0036;
+      const endLng = cell.lng + vx * 0.0036;
       L.polyline([[cell.lat, cell.lng], [endLat, endLng]], {
         color: '#0e7490',
         weight: 1.4,
@@ -337,7 +647,7 @@ export class TasitGisMap {
       }).addTo(this.overlayGroups.canal_flow);
     }
 
-    // 3. Layer: จุดอ้างอิงจริง 9 จุด (verified_points) & อ่างเก็บน้ำ
+    // 8. Layer: จุดอ้างอิงจริง 9 จุด (verified_points) & อ่างเก็บน้ำ
     for (const pt of this.tasitParams.spatial_reference.verified_points) {
       const mslItem = this.mslAssessment?.verifiedAssessment?.find((a) => a.id === pt.id);
       const isFlooded = mslItem?.isFlooded;
@@ -372,7 +682,10 @@ export class TasitGisMap {
         className: isFlooded ? 'map-label-flooded' : 'map-label-normal'
       });
 
-      marker.on('click', () => this._inspectVerifiedPoint(pt));
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        this._inspectVerifiedPoint(pt);
+      });
       marker.addTo(targetGroup);
     }
   }
