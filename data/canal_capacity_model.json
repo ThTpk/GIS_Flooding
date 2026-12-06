@@ -1,0 +1,1342 @@
+{
+  "metadata": {
+    "title": "แบบจำลองความจุการระบายน้ำรายคลองและปริมาณฝนวิกฤตที่คลองเริ่มล้นตลิ่ง พื้นที่ อบต.ตาสิทธิ์ และคลองเชื่อมต่อ",
+    "version": "1.0.0",
+    "last_updated": "2026-12-06",
+    "prepared_by": "Agent 1 (Flood Research & Modeling Analyst)",
+    "transparency_notice": "ค่าความยาว (L) และความลาดชัน (S) ของ 6 คลองวัดจริงจาก OSM + Copernicus DEM GLO-90, ข้อมูลความจุอ่างฯ ดอกกราย (56.38 ลบ.ม./วินาที; Spillway ออกแบบ 340), อ่างฯ คลองใหญ่ (สูบผัน 9.0, Spillway 460) และสถานี RID Z.62 คลองใหญ่ บ้านค่าย (153.00 ลบ.ม./วินาที ที่ระดับตลิ่ง 6.85 ม.รสม.) เป็นข้อมูลจริง ส่วนหน้าตัดสี่เหลี่ยมคางหมู พื้นที่รับน้ำย่อย ค่า C/CN/n ของคลองสาขา และแนวเส้นคลองภูไทร/คลองปลวกแดง เป็นค่าสาธิตตามวรรณกรรม (is_demo_parameter=true)"
+  },
+  "published_discharge_references": [
+    {
+      "structure": "อ่างเก็บน้ำดอกกราย (กรมชลประทาน)",
+      "actual_release_cms": 56.38,
+      "breakdown": "Spillway 45.45 ลบ.ม./วินาที + ช่องระบายปกติ 10.93 ลบ.ม./วินาที",
+      "max_design_spillway_cms": 340.0,
+      "sources": [
+        "dailynews.co.th",
+        "ch7.com",
+        "rid.go.th"
+      ]
+    },
+    {
+      "structure": "อ่างเก็บน้ำคลองใหญ่ (กรมชลประทาน)",
+      "diversion_pump_max_cms": 9.0,
+      "max_design_spillway_cms": 460.0,
+      "note": "อัตราสูบผันน้ำเชื่อมเข้าอ่างฯ หนองปลาไหลสูงสุด 9.0 ลบ.ม./วินาที",
+      "sources": [
+        "khaosod.co.th",
+        "rid.go.th"
+      ]
+    },
+    {
+      "station": "สถานีวัดน้ำท่า Z.62 (คลองใหญ่ - บ้านค่าย อ.บ้านค่าย จ.ระยอง)",
+      "bank_level_m_msl": 6.85,
+      "bankfull_capacity_cms": 153.0,
+      "note": "ไม่พบข้อมูลสาธารณะเฉพาะคลองระเวิง/คลองกรำ/คลองภูไทร/คลองปลวกแดง/คลองซากเจ้าเดี่ยว/คลองหนองกรับ; ส่วนรหัส Z.24 คือคลองแอ่ง (ตราด) และ Z.52 คือคลองพรานบุญ (จันทบุรี)",
+      "sources": [
+        "rid.go.th",
+        "hydro-8.com"
+      ]
+    }
+  ],
+  "equations": {
+    "manning_bankfull": "Q_bankfull = (1 / n) * A_c * R^(2/3) * S^(1/2), A_c = (b + z*y)*y, P_w = b + 2*y*sqrt(1 + z^2), R = A_c / P_w",
+    "inverse_rational_intensity": "I_crit = Q_bankfull / (0.278 * C * A_km2) [mm/hr]",
+    "scs_cn_forward": "S_cn = 25400/CN - 254; Ia = 0.2*S_cn; Q_runoff = (P - Ia)^2 / (P - Ia + S_cn) for P > Ia",
+    "inverse_scs_cn_24h": "Qr_crit = (Q_bankfull * 3600 * T_eff_hr) / (A_km2 * 1000); P_crit_24h = Ia + (Qr_crit + sqrt(Qr_crit^2 + 4*Qr_crit*S_cn)) / 2",
+    "overflow_volume_m3": "V_overflow = max(0, (Q_in - Q_bankfull) * 3600 * T_eff_hr)"
+  },
+  "canals": [
+    {
+      "id": "khlong_raweng_upper",
+      "name_th": "คลองระเวิง–ต้นคลองปลวกแดง ตอนบน",
+      "osm_way_ids": [
+        "way/528387717"
+      ],
+      "is_demo_geometry": false,
+      "length_m": 9128,
+      "elev_start_m_msl": 98.2,
+      "elev_end_m_msl": 74.9,
+      "slope_s": 0.00255,
+      "geometry_source": "OSM way/528387717 + Copernicus DEM GLO-90",
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "shape": "trapezoidal",
+        "bottom_width_m": 2.5,
+        "bank_depth_m": 1.6,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.025,
+        "mannings_n_silted": 0.04
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 7.5,
+        "runoff_c": 0.45,
+        "cn_amc2": 75,
+        "effective_peak_duration_hr": 4.0
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "พื้นที่เกษตรและชุมชนตอนบนแนว ม.2 บ้านเขาระฆัง – บ้านระเวิง",
+          "moo": "ม.2 ต.ตาสิทธิ์ / รอยต่อ ต.ปลวกแดง",
+          "road_impact": "ถนนสายรองเชื่อม ทล.3138 – บ้านระเวิง",
+          "lat": 13.0485,
+          "lon": 101.224,
+          "coord_status": "estimated_along_osm_reach",
+          "trigger_rain_silted_mm": 66.6,
+          "trigger_rain_clean_mm": 83.6
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 7.84,
+        "wetted_perimeter_m": 8.27,
+        "hydraulic_radius_m": 0.948,
+        "velocity_clean_mps": 1.95,
+        "velocity_silted_mps": 1.22,
+        "Q_bankfull_clean_cms": 15.28,
+        "Q_bankfull_silted_cms": 9.55,
+        "tc_kirpich_min": 217.8,
+        "I_crit_clean_mmhr": 16.29,
+        "I_crit_silted_mmhr": 10.18,
+        "runoff_crit_clean_mm": 29.34,
+        "runoff_crit_silted_mm": 18.34,
+        "P_crit_24h_clean_mm": 83.6,
+        "P_crit_24h_silted_mm": 66.6
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.0,
+          "runoff_volume_m3": 0.0,
+          "peak_inflow_cms": 0.0,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 3.18,
+          "runoff_volume_m3": 23829.0,
+          "peak_inflow_cms": 1.65,
+          "clean_canal": {
+            "load_ratio": 0.11,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.17,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 17.41,
+          "runoff_volume_m3": 130548.0,
+          "peak_inflow_cms": 9.07,
+          "clean_canal": {
+            "load_ratio": 0.59,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.95,
+            "status_th": "เฝ้าระวัง (ใกล้เต็มตลิ่ง)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 33.85,
+          "runoff_volume_m3": 253850.0,
+          "peak_inflow_cms": 17.63,
+          "clean_canal": {
+            "load_ratio": 1.15,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 33766.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.85,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 116297.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 56.58,
+          "runoff_volume_m3": 424381.0,
+          "peak_inflow_cms": 29.47,
+          "clean_canal": {
+            "load_ratio": 1.93,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 204298.0
+          },
+          "silted_canal": {
+            "load_ratio": 3.09,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 286829.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 81.32,
+          "runoff_volume_m3": 609923.0,
+          "peak_inflow_cms": 42.36,
+          "clean_canal": {
+            "load_ratio": 2.77,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 389839.0
+          },
+          "silted_canal": {
+            "load_ratio": 4.43,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 472370.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "khlong_raweng_kram",
+      "name_th": "คลองระเวิง–คลองกรำ (ช่วงผ่ากลาง ต.ตาสิทธิ์ ม.2–ม.1)",
+      "osm_way_ids": [
+        "way/528386952"
+      ],
+      "is_demo_geometry": false,
+      "length_m": 11762,
+      "elev_start_m_msl": 74.9,
+      "elev_end_m_msl": 49.1,
+      "slope_s": 0.0022,
+      "geometry_source": "OSM way/528386952 + Copernicus DEM GLO-90",
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "shape": "trapezoidal",
+        "bottom_width_m": 3.8,
+        "bank_depth_m": 2.0,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.025,
+        "mannings_n_silted": 0.042
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 11.5,
+        "runoff_c": 0.56,
+        "cn_amc2": 79,
+        "effective_peak_duration_hr": 4.5
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "จุดตัด ทล.3138 หน้าสำนักงาน อบต.ตาสิทธิ์ / ตลาดตาสิทธิ์",
+          "moo": "ม.2 ต.ตาสิทธิ์",
+          "road_impact": "ทล.3138 (บ้านบึง–บ้านค่าย)",
+          "lat": 13.05461,
+          "lon": 101.21804,
+          "coord_status": "verified_reference_point",
+          "trigger_rain_silted_mm": 68.4,
+          "trigger_rain_clean_mm": 91.0
+        },
+        {
+          "area_name_th": "ชุมชนและหมู่บ้านจัดสรร ม.1 บ้านคลองกรำ (รอบวัดคลองกรำ)",
+          "moo": "ม.1 ต.ตาสิทธิ์",
+          "road_impact": "ซอยคลองกรำ / ถนนบ้านคลองกรำ–เขาน้อย",
+          "lat": 13.02339,
+          "lon": 101.20901,
+          "coord_status": "verified_reference_point",
+          "trigger_rain_silted_mm": 68.4,
+          "trigger_rain_clean_mm": 91.0
+        },
+        {
+          "area_name_th": "ชุมชนบ้านเขาน้อย – จุดเชื่อม ทล.3574 ม.2",
+          "moo": "ม.2 ต.ตาสิทธิ์",
+          "road_impact": "ทล.3574 / แนวเขาน้อย",
+          "lat": 13.02825,
+          "lon": 101.23338,
+          "coord_status": "verified_reference_point",
+          "trigger_rain_silted_mm": 68.4,
+          "trigger_rain_clean_mm": 91.0
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 13.6,
+        "wetted_perimeter_m": 11.01,
+        "hydraulic_radius_m": 1.235,
+        "velocity_clean_mps": 2.16,
+        "velocity_silted_mps": 1.29,
+        "Q_bankfull_clean_cms": 29.37,
+        "Q_bankfull_silted_cms": 17.48,
+        "tc_kirpich_min": 280.2,
+        "I_crit_clean_mmhr": 16.41,
+        "I_crit_silted_mmhr": 9.77,
+        "runoff_crit_clean_mm": 41.38,
+        "runoff_crit_silted_mm": 24.63,
+        "P_crit_24h_clean_mm": 91.0,
+        "P_crit_24h_silted_mm": 68.4
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.0,
+          "runoff_volume_m3": 0.0,
+          "peak_inflow_cms": 0.0,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 5.19,
+          "runoff_volume_m3": 59698.0,
+          "peak_inflow_cms": 3.69,
+          "clean_canal": {
+            "load_ratio": 0.13,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.21,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 22.28,
+          "runoff_volume_m3": 256239.0,
+          "peak_inflow_cms": 15.82,
+          "clean_canal": {
+            "load_ratio": 0.54,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.9,
+            "status_th": "เฝ้าระวัง (ใกล้เต็มตลิ่ง)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 40.63,
+          "runoff_volume_m3": 467271.0,
+          "peak_inflow_cms": 28.84,
+          "clean_canal": {
+            "load_ratio": 0.98,
+            "status_th": "เฝ้าระวัง (ใกล้เต็มตลิ่ง)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.65,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 184031.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 65.18,
+          "runoff_volume_m3": 749513.0,
+          "peak_inflow_cms": 46.27,
+          "clean_canal": {
+            "load_ratio": 1.58,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 273669.0
+          },
+          "silted_canal": {
+            "load_ratio": 2.65,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 466272.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 91.32,
+          "runoff_volume_m3": 1050211.0,
+          "peak_inflow_cms": 64.83,
+          "clean_canal": {
+            "load_ratio": 2.21,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 574367.0
+          },
+          "silted_canal": {
+            "load_ratio": 3.71,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 766971.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "west_main_channel",
+      "name_th": "ลำน้ำสายหลักฝั่งตะวันตก (แนว ม.1 / ม.3 / นิคมอุตสาหกรรม)",
+      "osm_way_ids": [
+        "way/322442192"
+      ],
+      "is_demo_geometry": false,
+      "length_m": 20207,
+      "elev_start_m_msl": 86.0,
+      "elev_end_m_msl": 49.3,
+      "slope_s": 0.00182,
+      "geometry_source": "OSM way/322442192 + Copernicus DEM GLO-90",
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "shape": "trapezoidal",
+        "bottom_width_m": 4.2,
+        "bank_depth_m": 2.1,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.025,
+        "mannings_n_silted": 0.04
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 14.0,
+        "runoff_c": 0.65,
+        "cn_amc2": 84,
+        "effective_peak_duration_hr": 5.0
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "ชุมชน ม.3 บ้านหนองค้างคาว (รพ.สต. / รย.7086 / รอยต่อ ทต.จอมพลเจ้าพระยา)",
+          "moo": "ม.3 ต.ตาสิทธิ์",
+          "road_impact": "ทางหลวงชนบท รย.7086 และ ทล.3574",
+          "lat": 13.05501,
+          "lon": 101.20301,
+          "coord_status": "verified_reference_point",
+          "trigger_rain_silted_mm": 59.6,
+          "trigger_rain_clean_mm": 78.7
+        },
+        {
+          "area_name_th": "เขตขยายตัวหมู่บ้านจัดสรรและนิคมอุตสาหกรรมฝั่งตะวันตก ม.1",
+          "moo": "ม.1 ต.ตาสิทธิ์",
+          "road_impact": "ถนนเชื่อมต่อนิคมอุตสาหกรรม–คลองกรำ",
+          "lat": 13.038,
+          "lon": 101.1965,
+          "coord_status": "estimated_along_osm_reach",
+          "trigger_rain_silted_mm": 59.6,
+          "trigger_rain_clean_mm": 78.7
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 15.44,
+        "wetted_perimeter_m": 11.77,
+        "hydraulic_radius_m": 1.311,
+        "velocity_clean_mps": 2.04,
+        "velocity_silted_mps": 1.28,
+        "Q_bankfull_clean_cms": 31.55,
+        "Q_bankfull_silted_cms": 19.72,
+        "tc_kirpich_min": 457.2,
+        "I_crit_clean_mmhr": 12.47,
+        "I_crit_silted_mmhr": 7.8,
+        "runoff_crit_clean_mm": 40.57,
+        "runoff_crit_silted_mm": 25.36,
+        "P_crit_24h_clean_mm": 78.7,
+        "P_crit_24h_silted_mm": 59.6
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.0,
+          "runoff_volume_m3": 30.0,
+          "peak_inflow_cms": 0.0,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 8.7,
+          "runoff_volume_m3": 121812.0,
+          "peak_inflow_cms": 6.77,
+          "clean_canal": {
+            "load_ratio": 0.21,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.34,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 29.51,
+          "runoff_volume_m3": 413194.0,
+          "peak_inflow_cms": 22.96,
+          "clean_canal": {
+            "load_ratio": 0.73,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.16,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 58216.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 50.13,
+          "runoff_volume_m3": 701814.0,
+          "peak_inflow_cms": 38.99,
+          "clean_canal": {
+            "load_ratio": 1.24,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 133850.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.98,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 346836.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 76.69,
+          "runoff_volume_m3": 1073684.0,
+          "peak_inflow_cms": 59.65,
+          "clean_canal": {
+            "load_ratio": 1.89,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 505720.0
+          },
+          "silted_canal": {
+            "load_ratio": 3.02,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 718707.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 104.35,
+          "runoff_volume_m3": 1460858.0,
+          "peak_inflow_cms": 81.16,
+          "clean_canal": {
+            "load_ratio": 2.57,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 892894.0
+          },
+          "silted_canal": {
+            "load_ratio": 4.12,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 1105880.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "khlong_phuthai",
+      "name_th": "คลองภูไทร (โซนนิคมอุตสาหกรรม / ชายขอบตะวันตก)",
+      "osm_way_ids": [],
+      "is_demo_geometry": true,
+      "length_m": 5800,
+      "elev_start_m_msl": 68.0,
+      "elev_end_m_msl": 54.1,
+      "slope_s": 0.0024,
+      "geometry_source": "Demo/Schematic (ไม่มีเส้นแยกเดี่ยวใน OSM; อ้างอิงโซนอมตะซิตี้/ชายขอบปลวกแดง)",
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "shape": "trapezoidal",
+        "bottom_width_m": 3.0,
+        "bank_depth_m": 1.7,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.024,
+        "mannings_n_silted": 0.042
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 6.5,
+        "runoff_c": 0.68,
+        "cn_amc2": 86,
+        "effective_peak_duration_hr": 3.5
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "พื้นที่รับน้ำและบ่อพักรอบนิคมอุตสาหกรรมฝั่งตะวันตก (แนวคลองภูไทร)",
+          "moo": "รอยต่อ ม.3 ต.ตาสิทธิ์ – ต.มาบยางพร",
+          "road_impact": "ถนนเชื่อมนิคมอุตสาหกรรมและแนว ทล.331/รย.7086",
+          "lat": 13.042,
+          "lon": 101.158,
+          "coord_status": "estimated_schematic_area",
+          "trigger_rain_silted_mm": 51.1,
+          "trigger_rain_clean_mm": 71.4
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 9.43,
+        "wetted_perimeter_m": 9.13,
+        "hydraulic_radius_m": 1.033,
+        "velocity_clean_mps": 2.09,
+        "velocity_silted_mps": 1.19,
+        "Q_bankfull_clean_cms": 19.69,
+        "Q_bankfull_silted_cms": 11.25,
+        "tc_kirpich_min": 157.2,
+        "I_crit_clean_mmhr": 16.02,
+        "I_crit_silted_mmhr": 9.16,
+        "runoff_crit_clean_mm": 38.16,
+        "runoff_crit_silted_mm": 21.81,
+        "P_crit_24h_clean_mm": 71.4,
+        "P_crit_24h_silted_mm": 51.1
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.07,
+          "runoff_volume_m3": 452.0,
+          "peak_inflow_cms": 0.04,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 10.5,
+          "runoff_volume_m3": 68219.0,
+          "peak_inflow_cms": 5.41,
+          "clean_canal": {
+            "load_ratio": 0.28,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.48,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 32.81,
+          "runoff_volume_m3": 213288.0,
+          "peak_inflow_cms": 16.93,
+          "clean_canal": {
+            "load_ratio": 0.86,
+            "status_th": "เฝ้าระวัง (ใกล้เต็มตลิ่ง)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.5,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 71545.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 54.27,
+          "runoff_volume_m3": 352772.0,
+          "peak_inflow_cms": 28.0,
+          "clean_canal": {
+            "load_ratio": 1.42,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 104723.0
+          },
+          "silted_canal": {
+            "load_ratio": 2.49,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 211030.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 81.55,
+          "runoff_volume_m3": 530077.0,
+          "peak_inflow_cms": 42.07,
+          "clean_canal": {
+            "load_ratio": 2.14,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 282027.0
+          },
+          "silted_canal": {
+            "load_ratio": 3.74,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 388334.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 109.72,
+          "runoff_volume_m3": 713181.0,
+          "peak_inflow_cms": 56.6,
+          "clean_canal": {
+            "load_ratio": 2.88,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 465131.0
+          },
+          "silted_canal": {
+            "load_ratio": 5.03,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 571438.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "khlong_pluak_daeng",
+      "name_th": "คลองปลวกแดง (ลำน้ำสายหลักรับน้ำ ต.ตาสิทธิ์ สู่อ่างฯ หนองปลาไหล)",
+      "osm_way_ids": [],
+      "is_demo_geometry": true,
+      "length_m": 8500,
+      "elev_start_m_msl": 58.0,
+      "elev_end_m_msl": 40.15,
+      "slope_s": 0.0021,
+      "geometry_source": "Demo/Schematic (ไม่มีเส้นแยกเดี่ยวใน OSM; เชื่อมแนว ต.ตาสิทธิ์ – ต.ปลวกแดง – อ่างฯ หนองปลาไหล)",
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "shape": "trapezoidal",
+        "bottom_width_m": 6.0,
+        "bank_depth_m": 2.6,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.025,
+        "mannings_n_silted": 0.04
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 24.0,
+        "runoff_c": 0.58,
+        "cn_amc2": 81,
+        "effective_peak_duration_hr": 6.0
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "ชุมชนและพื้นที่ลุ่มต่ำริมคลองปลวกแดง – ม.4 บ้านเนินสำราญ",
+          "moo": "ม.4 ต.ตาสิทธิ์",
+          "road_impact": "ถนนชุมชนตลาดเนินสำราญ และจุดเชื่อม ทล.3138",
+          "lat": 13.013669,
+          "lon": 101.279385,
+          "coord_status": "verified_reference_point",
+          "trigger_rain_silted_mm": 81.4,
+          "trigger_rain_clean_mm": 108.7
+        },
+        {
+          "area_name_th": "ชุมชนริมคลองปลวกแดง (บ้านระเวิง – เหนืออ่างฯ หนองปลาไหล)",
+          "moo": "ต.ปลวกแดง / ท้ายน้ำ ต.ตาสิทธิ์",
+          "road_impact": "ถนนสายระเวิง–ปลวกแดง",
+          "lat": 12.97861,
+          "lon": 101.23675,
+          "coord_status": "verified_reference_point",
+          "trigger_rain_silted_mm": 81.4,
+          "trigger_rain_clean_mm": 108.7
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 25.74,
+        "wetted_perimeter_m": 15.37,
+        "hydraulic_radius_m": 1.674,
+        "velocity_clean_mps": 2.58,
+        "velocity_silted_mps": 1.62,
+        "Q_bankfull_clean_cms": 66.52,
+        "Q_bankfull_silted_cms": 41.58,
+        "tc_kirpich_min": 222.1,
+        "I_crit_clean_mmhr": 17.19,
+        "I_crit_silted_mmhr": 10.74,
+        "runoff_crit_clean_mm": 59.87,
+        "runoff_crit_silted_mm": 37.42,
+        "P_crit_24h_clean_mm": 108.7,
+        "P_crit_24h_silted_mm": 81.4
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.0,
+          "runoff_volume_m3": 0.0,
+          "peak_inflow_cms": 0.0,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 6.45,
+          "runoff_volume_m3": 154708.0,
+          "peak_inflow_cms": 7.16,
+          "clean_canal": {
+            "load_ratio": 0.11,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.17,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 25.01,
+          "runoff_volume_m3": 600277.0,
+          "peak_inflow_cms": 27.79,
+          "clean_canal": {
+            "load_ratio": 0.42,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.67,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 44.29,
+          "runoff_volume_m3": 1062952.0,
+          "peak_inflow_cms": 49.21,
+          "clean_canal": {
+            "load_ratio": 0.74,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.18,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 164866.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 69.68,
+          "runoff_volume_m3": 1672220.0,
+          "peak_inflow_cms": 77.42,
+          "clean_canal": {
+            "load_ratio": 1.16,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 235281.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.86,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 774133.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 96.46,
+          "runoff_volume_m3": 2315099.0,
+          "peak_inflow_cms": 107.18,
+          "clean_canal": {
+            "load_ratio": 1.61,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 878161.0
+          },
+          "silted_canal": {
+            "load_ratio": 2.58,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 1417013.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "khlong_yai",
+      "name_th": "คลองใหญ่ (สายหลักลุ่มน้ำ – เชื่อมสถานีวัดน้ำ RID Z.62 บ้านค่าย)",
+      "osm_way_ids": [
+        "way/695513809",
+        "way/27838590"
+      ],
+      "is_demo_geometry": false,
+      "length_m": 18357,
+      "upper_reach_length_m": 6572,
+      "lower_reach_length_m": 11785,
+      "elev_start_m_msl": 52.0,
+      "elev_end_m_msl": 25.0,
+      "slope_s": 0.0041,
+      "geometry_source": "OSM way/695513809 (6,572 ม., S=0.00410) + way/27838590 (11,785 ม.) + Copernicus DEM GLO-90",
+      "official_gauge_reference": {
+        "station_id": "Z.62",
+        "station_name": "คลองใหญ่ บ้านค่าย อ.บ้านค่าย จ.ระยอง",
+        "bank_level_m_msl": 6.85,
+        "official_bankfull_capacity_cms": 153.0,
+        "source": "กรมชลประทาน (rid.go.th / hydro-8.com)"
+      },
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "calibration_note": "ปรับเทียบหน้าตัดออกแบบให้สอดคล้องกับความจุลำน้ำจริงที่สถานี Z.62 (~153 ลบ.ม./วินาที)",
+        "shape": "trapezoidal",
+        "bottom_width_m": 7.8,
+        "bank_depth_m": 3.35,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.03,
+        "mannings_n_silted": 0.045
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 95.0,
+        "runoff_c": 0.5,
+        "cn_amc2": 77,
+        "effective_peak_duration_hr": 9.0
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "พื้นที่ลุ่มต่ำริมคลองใหญ่ ท้ายอ่างฯ คลองใหญ่ – อ่างฯ หนองปลาไหล ถึงเขต อ.บ้านค่าย (Z.62)",
+          "moo": "ต.ละหาร อ.ปลวกแดง – ต.หนองบัว อ.บ้านค่าย",
+          "road_impact": "จุดเชื่อมต่อแนว ทล.3138 ช่วง อ.บ้านค่าย และถนนเลียบคลองใหญ่",
+          "lat": 12.949444,
+          "lon": 101.262778,
+          "coord_status": "verified_reference_point",
+          "trigger_rain_silted_mm": 86.9,
+          "trigger_rain_clean_mm": 109.5
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 42.96,
+        "wetted_perimeter_m": 19.88,
+        "hydraulic_radius_m": 2.161,
+        "velocity_clean_mps": 3.57,
+        "velocity_silted_mps": 2.38,
+        "Q_bankfull_clean_cms": 153.29,
+        "Q_bankfull_silted_cms": 102.19,
+        "tc_kirpich_min": 310.6,
+        "I_crit_clean_mmhr": 11.61,
+        "I_crit_silted_mmhr": 7.74,
+        "runoff_crit_clean_mm": 52.28,
+        "runoff_crit_silted_mm": 34.85,
+        "P_crit_24h_clean_mm": 109.5,
+        "P_crit_24h_silted_mm": 86.9
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.0,
+          "runoff_volume_m3": 0.0,
+          "peak_inflow_cms": 0.0,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 4.11,
+          "runoff_volume_m3": 390210.0,
+          "peak_inflow_cms": 12.04,
+          "clean_canal": {
+            "load_ratio": 0.08,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.12,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 19.75,
+          "runoff_volume_m3": 1876348.0,
+          "peak_inflow_cms": 57.91,
+          "clean_canal": {
+            "load_ratio": 0.38,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.57,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 37.15,
+          "runoff_volume_m3": 3529607.0,
+          "peak_inflow_cms": 108.94,
+          "clean_canal": {
+            "load_ratio": 0.71,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.07,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 218517.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 60.81,
+          "runoff_volume_m3": 5777137.0,
+          "peak_inflow_cms": 178.31,
+          "clean_canal": {
+            "load_ratio": 1.16,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 810502.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.74,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 2466047.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 86.28,
+          "runoff_volume_m3": 8196232.0,
+          "peak_inflow_cms": 252.97,
+          "clean_canal": {
+            "load_ratio": 1.65,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 3229598.0
+          },
+          "silted_canal": {
+            "load_ratio": 2.48,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 4885142.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "khlong_chak_chao_diao",
+      "name_th": "คลองซากเจ้าเดี่ยว (ช่วงล่างลุ่มน้ำสาขาฝั่งใต้)",
+      "osm_way_ids": [
+        "way/1055271781",
+        "way/1055275821"
+      ],
+      "is_demo_geometry": false,
+      "length_m": 11657,
+      "upper_reach_length_m": 6381,
+      "lower_reach_length_m": 5276,
+      "elev_start_m_msl": 74.0,
+      "elev_end_m_msl": 52.0,
+      "slope_s": 0.00189,
+      "slope_segments_detail": "6,381 ม. (S=0.00247) + 5,276 ม. (S=0.00118); ความลาดชันรวมถ่วงน้ำหนัก (74.0-52.0)/11657 = 0.00189",
+      "geometry_source": "OSM way/1055271781 + way/1055275821 + Copernicus DEM GLO-90",
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "shape": "trapezoidal",
+        "bottom_width_m": 3.2,
+        "bank_depth_m": 1.8,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.026,
+        "mannings_n_silted": 0.042
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 9.0,
+        "runoff_c": 0.48,
+        "cn_amc2": 76,
+        "effective_peak_duration_hr": 4.5
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "พื้นที่เกษตรและชุมชนริมคลองซากเจ้าเดี่ยว (รอยต่อ อ.ปลวกแดง – ต.มะขามคู่ อ.นิคมพัฒนา)",
+          "moo": "แนวใต้ ต.ตาสิทธิ์ – อ.นิคมพัฒนา",
+          "road_impact": "ถนนสายรองเชื่อม อ.นิคมพัฒนา และแนวใกล้เคียงอ่างฯ ดอกกราย",
+          "lat": 12.915,
+          "lon": 101.205,
+          "coord_status": "estimated_along_osm_reach",
+          "trigger_rain_silted_mm": 69.0,
+          "trigger_rain_clean_mm": 87.9
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 10.62,
+        "wetted_perimeter_m": 9.69,
+        "hydraulic_radius_m": 1.096,
+        "velocity_clean_mps": 1.78,
+        "velocity_silted_mps": 1.1,
+        "Q_bankfull_clean_cms": 18.88,
+        "Q_bankfull_silted_cms": 11.69,
+        "tc_kirpich_min": 295.0,
+        "I_crit_clean_mmhr": 15.72,
+        "I_crit_silted_mmhr": 9.73,
+        "runoff_crit_clean_mm": 33.98,
+        "runoff_crit_silted_mm": 21.03,
+        "P_crit_24h_clean_mm": 87.9,
+        "P_crit_24h_silted_mm": 69.0
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.0,
+          "runoff_volume_m3": 0.0,
+          "peak_inflow_cms": 0.0,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 3.62,
+          "runoff_volume_m3": 32617.0,
+          "peak_inflow_cms": 2.01,
+          "clean_canal": {
+            "load_ratio": 0.11,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.17,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 18.56,
+          "runoff_volume_m3": 167006.0,
+          "peak_inflow_cms": 10.31,
+          "clean_canal": {
+            "load_ratio": 0.55,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.88,
+            "status_th": "เฝ้าระวัง (ใกล้เต็มตลิ่ง)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 35.48,
+          "runoff_volume_m3": 319313.0,
+          "peak_inflow_cms": 19.71,
+          "clean_canal": {
+            "load_ratio": 1.04,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 13517.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.69,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 130011.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 58.68,
+          "runoff_volume_m3": 528132.0,
+          "peak_inflow_cms": 32.6,
+          "clean_canal": {
+            "load_ratio": 1.73,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 222336.0
+          },
+          "silted_canal": {
+            "load_ratio": 2.79,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 338830.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 83.79,
+          "runoff_volume_m3": 754091.0,
+          "peak_inflow_cms": 46.55,
+          "clean_canal": {
+            "load_ratio": 2.47,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 448295.0
+          },
+          "silted_canal": {
+            "load_ratio": 3.98,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 564789.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "khlong_nong_krap",
+      "name_th": "คลองหนองกรับ (ลำน้ำเชื่อมต่อ อ.บ้านค่าย)",
+      "osm_way_ids": [
+        "way/1498997895"
+      ],
+      "is_demo_geometry": false,
+      "length_m": 3432,
+      "elev_start_m_msl": 44.1,
+      "elev_end_m_msl": 32.5,
+      "slope_s": 0.00341,
+      "geometry_source": "OSM way/1498997895 + Copernicus DEM GLO-90",
+      "design_cross_section": {
+        "is_demo_parameter": true,
+        "shape": "trapezoidal",
+        "bottom_width_m": 3.2,
+        "bank_depth_m": 1.8,
+        "side_slope_z": 1.5,
+        "mannings_n_clean": 0.025,
+        "mannings_n_silted": 0.04
+      },
+      "hydrology_params": {
+        "is_demo_parameter": true,
+        "subcatchment_area_km2": 7.0,
+        "runoff_c": 0.46,
+        "cn_amc2": 75,
+        "effective_peak_duration_hr": 3.5
+      },
+      "overflow_areas": [
+        {
+          "area_name_th": "ชุมชนบ้านหนองกรับ – วัดหนองกรับ และพื้นที่ลุ่มต่ำริม ทล.3138 (ต.หนองบัว อ.บ้านค่าย)",
+          "moo": "ต.หนองบัว อ.บ้านค่าย (ท้ายน้ำจากเขตปลวกแดง)",
+          "road_impact": "ทล.3138 ช่วง อ.บ้านค่าย",
+          "lat": 12.885,
+          "lon": 101.305,
+          "coord_status": "estimated_along_osm_reach",
+          "trigger_rain_silted_mm": 84.0,
+          "trigger_rain_clean_mm": 108.4
+        }
+      ],
+      "computed_hydraulics": {
+        "cross_section_area_m2": 10.62,
+        "wetted_perimeter_m": 9.69,
+        "hydraulic_radius_m": 1.096,
+        "velocity_clean_mps": 2.48,
+        "velocity_silted_mps": 1.55,
+        "Q_bankfull_clean_cms": 26.37,
+        "Q_bankfull_silted_cms": 16.48,
+        "tc_kirpich_min": 91.7,
+        "I_crit_clean_mmhr": 29.46,
+        "I_crit_silted_mmhr": 18.41,
+        "runoff_crit_clean_mm": 47.46,
+        "runoff_crit_silted_mm": 29.67,
+        "P_crit_24h_clean_mm": 108.4,
+        "P_crit_24h_silted_mm": 84.0
+      },
+      "rainfall_response": [
+        {
+          "rainfall_24h_mm": 10,
+          "runoff_depth_mm": 0.0,
+          "runoff_volume_m3": 0.0,
+          "peak_inflow_cms": 0.0,
+          "clean_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.0,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 35,
+          "runoff_depth_mm": 3.18,
+          "runoff_volume_m3": 22240.0,
+          "peak_inflow_cms": 1.77,
+          "clean_canal": {
+            "load_ratio": 0.07,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.11,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 65,
+          "runoff_depth_mm": 17.41,
+          "runoff_volume_m3": 121845.0,
+          "peak_inflow_cms": 9.67,
+          "clean_canal": {
+            "load_ratio": 0.37,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 0.59,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 90,
+          "runoff_depth_mm": 33.85,
+          "runoff_volume_m3": 236926.0,
+          "peak_inflow_cms": 18.8,
+          "clean_canal": {
+            "load_ratio": 0.71,
+            "status_th": "ปกติ (รับน้ำได้)",
+            "overflow_volume_m3": 0.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.14,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 29269.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 120,
+          "runoff_depth_mm": 56.58,
+          "runoff_volume_m3": 396089.0,
+          "peak_inflow_cms": 31.44,
+          "clean_canal": {
+            "load_ratio": 1.19,
+            "status_th": "ล้นตลิ่งระดับปานกลาง",
+            "overflow_volume_m3": 63838.0
+          },
+          "silted_canal": {
+            "load_ratio": 1.91,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 188432.0
+          }
+        },
+        {
+          "rainfall_24h_mm": 150,
+          "runoff_depth_mm": 81.32,
+          "runoff_volume_m3": 569261.0,
+          "peak_inflow_cms": 45.18,
+          "clean_canal": {
+            "load_ratio": 1.71,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 237010.0
+          },
+          "silted_canal": {
+            "load_ratio": 2.74,
+            "status_th": "ล้นตลิ่งวิกฤต",
+            "overflow_volume_m3": 361604.0
+          }
+        }
+      ]
+    }
+  ]
+}

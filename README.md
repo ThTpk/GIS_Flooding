@@ -30,6 +30,10 @@
     - **คลองกรำ / คลองกร่ำ (Khlong Kram):** ลำน้ำสำคัญ ม.1 (`dwr.go.th`, `opsmoac.go.th`, จุดอ้างอิงซอยคลองกรำ 8 และวัดคลองกรำ)
     - **คลองภูไทร (Khlong Phu Sai)** และ **คลองหินลอย:** ยืนยันชื่อจากกฎกระทรวงเขตคุ้มครองสิ่งแวดล้อม อ.ปลวกแดง พ.ศ. 2565 (`alro.go.th`, `cdd.go.th`, `rayong-pao.go.th` — รอสำรวจแนวเส้น GNSS/RTK)
     - **คลองปลวกแดง** (`lddservice.org`), **คลองใหญ่** (`way/27838590`, `way/695513809`), **คลองซากเจ้าเดี่ยว** (`way/1055271781`, `way/1055275821`), **คลองหนองกรับ** (`way/1498997895`), **กลุ่มบ่อหน่วงน้ำ ม.3 (6 บ่อ)**, **ฝาย/ทำนบน้ำ ต.ตาสิทธิ์ (3 จุด)** และ **อ่างเก็บน้ำ 3 แห่ง** (หนองปลาไหล, คลองใหญ่ 45.47 MCM, ดอกกราย)
+  - **แบบจำลองความจุรายคลอง 8 คลอง & จุดเสี่ยงคลองล้นตลิ่ง (`js/models/canalCapacityModel.js`, `data/canal_capacity_model.json`):**
+    - ใช้ความยาว `L` และความลาดชัน `S` จริงจาก **OSM + Copernicus DEM GLO-90** (6 คลอง; คลองภูไทรและคลองปลวกแดงติดป้าย `Demo Geometry`) ร่วมกับหน้าตัดสี่เหลี่ยมคางหมูสาธิต (**`Demo Cross-Section`**)
+    - เชื่อมโยงข้อมูลความจุ/ระบายน้ำจริงจากกรมชลประทาน (**สถานี RID `Z.62` คลองใหญ่ บ้านค่าย** `153.00 ลบ.ม./วินาที` ที่ `6.85 ม.รทก.` จาก `rid.go.th`/`hydro-8.com`, **อ่างฯ ดอกกราย** `56.38 ลบ.ม./วิ` จาก `dailynews.co.th`/`ch7.com`, **อ่างฯ คลองใหญ่** สูบผัน `9.0 ลบ.ม./วิ` จาก `khaosod.co.th`)
+    - คำนวณเรียลไทม์ตามปริมาณฝน 24 ชม., AMC I–III, สภาพ **คลองสะอาด (ขุดลอก)** vs **คลองตื้นเขิน (สิ่งกีดขวาง)**, กำลังสูบ, และ SuDS พร้อม Layer **`จุดเสี่ยงคลองล้นตลิ่ง (ตามปริมาณฝน)`** (12 พื้นที่ล้น, เขียว <80% / ส้ม 80–100% / แดง >100%), ปรับสีเส้นคลอง OSM 6 คลอง, ตารางเมทริกซ์ฝน `10 / 35 / 65 / 90 / 120 / 150 มม.` และปุ่ม **`🔍 ดูจุดล้น`**
   - คำนวณสมดุลการระบายน้ำ ($Q_{in}$, $Q_{cap,eff}$, Load Ratio $L_R$, $V_{overflow}$, $h_{flood}$, เวลาระบายน้ำ $T_{drain}$) พร้อมปุ่มเลือกเร็ว **ปริมาณฝน 5 ระดับ (5, 25, 65, 120, 180 มม./24 ชม.)** ตามเกณฑ์ **กรมอุตุนิยมวิทยา (TMD)** และ **ศภช.** และตารางเปรียบเทียบครบทั้ง 5 ระดับฝน
 - **แบบจำลองอุทกวิทยา–ชลศาสตร์ (`js/models/hydrology.js`, `overland2d.js`, `ahpRisk.js`):**
   - **GIS-MCDA / AHP (7 ปัจจัย, CR = 0.01136 < 0.10):** Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek & Vojteková (2019), Pattanasri & Srivanit (2022)
@@ -69,17 +73,20 @@
 │   ├── tasit_boundary.geojson      # แนวเขตจริง ต.ตาสิทธิ์ (DOPA 210602, GeoThai/boundaries)
 │   ├── tasit_waterways.geojson     # โครงข่ายแม่น้ำ ลำคลอง ฝาย บ่อหน่วงน้ำ และอ่างฯ จริง 79 features (OSM Overpass API)
 │   ├── drainage_rainfall_tiers.json # ห่วงโซ่แม่น้ำ, 4 โซนระบายน้ำ, เกณฑ์ฝน 5 ระดับ TMD/ศภช.
+│   ├── canal_capacity_model.json   # ความจุเต็มตลิ่ง 8 คลอง เกณฑ์ฝนวิกฤต และ 12 พื้นที่ล้นตลิ่ง
 │   └── action_checklists.json      # เช็กลิสต์บริหารจัดการน้ำท่วม 3 ระยะ
 ├── js/
 │   ├── main.js
-│   ├── models/                     # hydrology.js, drainageModel.js, overland2d.js, ahpRisk.js, inundationMsl.js
+│   ├── models/                     # hydrology.js, drainageModel.js, canalCapacityModel.js, overland2d.js, ahpRisk.js, inundationMsl.js
 │   └── ui/                         # gisMap.js, simulationPanel.js, actionCenter.js
 └── research/                       # เอกสารงานวิจัยและกรอบแนวทางจาก Agent 1
     ├── 01_flood_management_framework.md
     ├── 02_mathematical_models_and_research.md
     ├── 03_tasit_area_parameters.json
     ├── 04_river_and_drainage_system.md
-    └── 05_drainage_rainfall_tiers.json
+    ├── 05_drainage_rainfall_tiers.json
+    ├── 06_canal_capacity_and_overflow_model.md
+    └── 06_canal_capacity_model.json
 ```
 
 ---
@@ -125,4 +132,6 @@
 22. โครงข่ายแม่น้ำ ลำคลอง และอ่างเก็บน้ำ (79 features): `OpenStreetMap contributors via Overpass API` (`https://www.openstreetmap.org`) และ Rossman, L. A. (US EPA). *Storm Water Management Model (SWMM)*.
 23. กรมทรัพยากรน้ำ (DWR), สำนักงานปลัดกระทรวงเกษตรและสหกรณ์ (สป.กษ.), ส.ป.ก. และ สคก. (กฎกระทรวงเขตพื้นที่คุ้มครองสิ่งแวดล้อม อ.ปลวกแดง จ.ระยอง พ.ศ. 2565 — คลองระเวิง, คลองกรำ, คลองภูไทร, คลองหินลอย): [https://www.dwr.go.th](https://www.dwr.go.th), [https://www.alro.go.th](https://www.alro.go.th), [https://www.ocs.go.th](https://www.ocs.go.th), [https://www.opsmoac.go.th](https://www.opsmoac.go.th) (รวมอ้างอิง `lawplayer.com`).
 24. กรมพัฒนาที่ดิน (`lddservice.org`), กรมการพัฒนาชุมชน ([https://www.cdd.go.th](https://www.cdd.go.th)), และ อบจ.ระยอง (`rayong-pao.go.th`) — ข้อมูลคลองปลวกแดงและคลองหินลอย.
-25. แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.
+25. กรมชลประทาน และศูนย์อุทกวิทยาภาคตะวันออก (`hydro-8.com`): ข้อมูลสถานีวัดน้ำท่า `Z.62` คลองใหญ่ บ้านค่าย จ.ระยอง (ระดับตลิ่ง `6.85 ม.รทก.`, ความจุลำน้ำ `153.00 ลบ.ม./วินาที`) — [https://www.rid.go.th](https://www.rid.go.th), [https://www.hydro-8.com](https://www.hydro-8.com).
+26. รายงานสถานการณ์ระบายน้ำ จ.ระยอง: อ่างเก็บน้ำดอกกรายระบายช่วงวิกฤต `56.38 ลบ.ม./วินาที` (`dailynews.co.th`, `ch7.com`) และอ่างเก็บน้ำคลองใหญ่สูบผันสูงสุด `9.0 ลบ.ม./วินาที` (`khaosod.co.th`).
+27. แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.

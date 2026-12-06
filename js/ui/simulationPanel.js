@@ -183,9 +183,148 @@ export function renderMslAssessmentPanel(containerEl, mslAssessment, demData) {
   `;
 }
 
-export function renderRiverAndDrainagePanel(containerEl, drainageData, drainageBalance, allFiveTiers) {
+export function renderRiverAndDrainagePanel(
+  containerEl,
+  drainageData,
+  drainageBalance,
+  allFiveTiers,
+  canalModelData = null,
+  canalCapacities = null
+) {
   if (!containerEl || !drainageData || !drainageBalance) return;
   const chain = drainageData.river_basin_chain;
+
+  let canalCapacitySectionHtml = '';
+  if (canalModelData && canalCapacities) {
+    const pubRefsHtml = (canalModelData.published_discharge_references || []).map((ref) => {
+      if (ref.station) {
+        return `
+          <div class="discharge-ref-card">
+            <div><strong>${ref.station}</strong> <span class="badge-verified">ข้อมูลจริง</span></div>
+            <div>เต็มตลิ่ง: <strong>${ref.bankfull_capacity_cms.toFixed(2)} ลบ.ม./วินาที</strong> (ที่ระดับตลิ่ง <strong>${ref.bank_level_m_msl.toFixed(2)} ม.รทก.</strong>)</div>
+            <div class="citation-line">${ref.note} | แหล่งอ้างอิง: <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">rid.go.th</a>, <a href="https://www.hydro-8.com" target="_blank" rel="noopener noreferrer">hydro-8.com</a></div>
+          </div>
+        `;
+      }
+      const rateText = ref.actual_release_cms
+        ? `ระบายจริงช่วงวิกฤต <strong>${ref.actual_release_cms.toFixed(2)} ลบ.ม./วิ</strong> (${ref.breakdown}) | Spillway ออกแบบ <strong>${ref.max_design_spillway_cms} ลบ.ม./วิ</strong>`
+        : `สูบผันเชื่อมหนองปลาไหลสูงสุด <strong>${ref.diversion_pump_max_cms.toFixed(1)} ลบ.ม./วิ</strong> | Spillway ออกแบบ <strong>${ref.max_design_spillway_cms} ลบ.ม./วิ</strong>`;
+      const srcLinks = (ref.sources || []).map((s) => `<a href="https://www.${s}" target="_blank" rel="noopener noreferrer">${s}</a>`).join(', ');
+      return `
+        <div class="discharge-ref-card">
+          <div><strong>${ref.structure}</strong> <span class="badge-verified">ข้อมูลจริง</span></div>
+          <div>${rateText}</div>
+          <div class="citation-line">แหล่งอ้างอิง: ${srcLinks}</div>
+        </div>
+      `;
+    }).join('');
+
+    const isClean = canalCapacities.canalCondition === 'clean';
+    const rainMm = canalCapacities.rain24hMm;
+    const amcLabel = canalCapacities.amcMode.replace('_', ' ');
+
+    const canalRowsHtml = canalCapacities.canals.map((c) => {
+      const geomTag = c.is_demo_geometry
+        ? '<span class="badge-demo">Demo Geom</span>'
+        : '<span class="badge-verified">ข้อมูลจริง OSM+DEM</span>';
+      const secTag = '<span class="badge-demo">Demo Cross-Section</span>';
+      const z62Note = c.official_gauge_reference
+        ? `<div class="citation-line" style="color:#0369a1;">เทียบ RID ${c.official_gauge_reference.station_id}: ${c.official_gauge_reference.official_bankfull_capacity_cms.toFixed(0)} m³/s</div>`
+        : '';
+      const overflowList = c.isOverflowing
+        ? c.overflowAreas.map((a) => `<div style="margin-top:2px;">• <strong>${a.area_name_th}</strong> (${a.moo})</div>`).join('')
+        : `<div class="muted" style="margin-top:2px;">ยังไม่ล้น (เริ่มล้น ≥${c.pCritActiveMm.toFixed(1)} มม.: ${c.overflowAreas[0]?.moo || '-'})</div>`;
+
+      return `
+        <tr>
+          <td>
+            <strong>${c.name_th}</strong>
+            <div style="margin-top:2px;">${geomTag} ${secTag}</div>
+            <div class="citation-line">L=${c.length_m.toLocaleString()} ม., S=${c.slope_s.toFixed(5)}</div>
+            ${z62Note}
+          </td>
+          <td>
+            <div>Q<sub>cap</sub>: <strong>${c.qBankfullCms.toFixed(1)}</strong></div>
+            <div>P<sub>crit</sub>: <strong>${c.pCritActiveMm.toFixed(1)}</strong> มม.</div>
+            <div>Q<sub>in</sub>: <strong>${c.qInCms.toFixed(1)}</strong> m³/s</div>
+            <div class="citation-line">ล้น ${(c.overflowVolumeM3 / 1000).toFixed(0)}k m³</div>
+          </td>
+          <td style="font-size:0.68rem;">
+            <div><span class="matrix-pill" style="background:${c.loadStatus.badgeBg};color:${c.loadStatus.badgeText};border:1px solid ${c.loadStatus.color};">${c.loadPct.toFixed(0)}% ${c.loadStatus.short_th}</span></div>
+            ${overflowList}
+            <div style="margin-top:4px;"><button class="preset-btn focus-canal-btn" data-focus-canal="${c.id}" type="button">🔍 ดูจุดล้น</button></div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    const matrixHeaders = canalCapacities.matrixLevelsMm.map((mm) => {
+      const isActiveCol = Math.abs(rainMm - mm) <= 15;
+      return `<th class="${isActiveCol ? 'matrix-col-active' : ''}">${mm} มม.</th>`;
+    }).join('');
+
+    const matrixRowsHtml = canalCapacities.canals.map((c) => {
+      const cells = c.matrixByRain.map((cell) => {
+        const isActiveCol = Math.abs(rainMm - cell.rain24hMm) <= 15;
+        const areaHint = c.overflowAreas.map((a) => a.area_name_th).join(' / ');
+        const titleAttr = `${c.name_th} ที่ฝน ${cell.rain24hMm} มม.: Q_in ${cell.qInCms.toFixed(1)} / Q_cap ${c.qBankfullCms.toFixed(1)} m³/s (${cell.loadPct.toFixed(0)}%) — พื้นที่เสี่ยง: ${areaHint}`;
+        return `
+          <td class="${isActiveCol ? 'matrix-col-active' : ''}">
+            <span class="matrix-pill" title="${titleAttr}" style="background:${cell.loadStatus.badgeBg};color:${cell.loadStatus.badgeText};border:1px solid ${cell.loadStatus.color};">${cell.loadPct.toFixed(0)}% ${cell.isOverflowing ? 'ล้น' : cell.loadStatus.short_th}</span>
+          </td>
+        `;
+      }).join('');
+      return `
+        <tr>
+          <td><strong>${c.name_th.split(' (')[0]}</strong><div class="citation-line">P<sub>crit</sub> ${c.pCritActiveMm.toFixed(1)} มม.</div></td>
+          ${cells}
+        </tr>
+      `;
+    }).join('');
+
+    canalCapacitySectionHtml = `
+      <div class="gov-section" id="canal-capacity-section">
+        <h3>ความจุรายคลอง &amp; พื้นที่น้ำล้นตลิ่ง (${canalCapacities.canals.length} คลอง)</h3>
+        <div class="citation-line" style="margin-bottom:6px;">
+          <span class="badge-verified">ข้อมูลจริง</span> ความยาว L และความลาดชัน S จาก OSM + Copernicus DEM (6 คลอง) และอัตราการระบายจริงจากกรมชลประทาน (RID Z.62 / อ่างฯ ดอกกราย / อ่างฯ คลองใหญ่) |
+          <span class="badge-demo">Demo Cross-Section</span> หน้าตัดสี่เหลี่ยมคางหมูและพารามิเตอร์อุทกวิทยาตามวรรณกรรม Chow (1959) / TR-55 (รอสำรวจจริง)
+        </div>
+
+        <div class="discharge-ref-grid">${pubRefsHtml}</div>
+
+        <div class="canal-condition-bar">
+          <span style="font-size:0.75rem;font-weight:700;color:#0c4a6e;">สภาพคลอง:</span>
+          <button class="condition-btn ${isClean ? 'active' : ''}" data-canal-condition="clean" type="button">คลองสะอาด (ขุดลอก)</button>
+          <button class="condition-btn ${!isClean ? 'active' : ''}" data-canal-condition="silted" type="button">คลองตื้นเขิน (สิ่งกีดขวาง)</button>
+          <span class="canal-summary-pill">ฝน ${rainMm.toFixed(0)} มม. (${amcLabel}) | ล้น ${canalCapacities.overflowingCount}/${canalCapacities.canals.length} คลอง</span>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <table class="gantt-table canal-table">
+            <thead>
+              <tr>
+                <th style="width:40%;">คลอง / ลำน้ำ</th>
+                <th style="width:27%;">Q<sub>cap</sub> / P<sub>crit</sub> / Q<sub>in</sub></th>
+                <th style="width:33%;">ภาระ พื้นที่ล้น &amp; จุดล้น</th>
+              </tr>
+            </thead>
+            <tbody>${canalRowsHtml}</tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:6px 0 4px;font-size:0.8rem;color:#0c4a6e;">เมทริกซ์ปริมาณฝนระดับต่างๆ (10 / 35 / 65 / 90 / 120 / 150 มม.) vs สถานะ 8 คลอง</h4>
+        <div class="citation-line" style="margin-bottom:4px;">ชี้เมาส์บนค่าในตารางเพื่อดูพื้นที่ล้นตลิ่ง | อ้างอิง: <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">rid.go.th</a>, <a href="https://www.hydro-8.com" target="_blank" rel="noopener noreferrer">hydro-8.com</a>, <a href="https://www.dailynews.co.th" target="_blank" rel="noopener noreferrer">dailynews.co.th</a>, <a href="https://www.khaosod.co.th" target="_blank" rel="noopener noreferrer">khaosod.co.th</a></div>
+        <div class="table-scroll-x">
+          <table class="gantt-table matrix-table">
+            <thead>
+              <tr><th>คลอง / ลำน้ำ</th>${matrixHeaders}</tr>
+            </thead>
+            <tbody>${matrixRowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
 
   const chainHtml = chain.nodes.map((node) => {
     let resSubHtml = '';
@@ -253,6 +392,8 @@ export function renderRiverAndDrainagePanel(containerEl, drainageData, drainageB
   }).join('');
 
   containerEl.innerHTML = `
+    ${canalCapacitySectionHtml}
+
     <div class="gov-section">
       <h3>สารบัญคลอง ลำน้ำ และแหล่งน้ำใน ต.ตาสิทธิ์ (${(drainageData.tasit_water_catalog || []).length} รายการ)</h3>
       <div class="citation-line" style="margin-bottom:6px;">รวบรวมจากประกาศราชการ (<a href="https://www.dwr.go.th" target="_blank" rel="noopener noreferrer">dwr.go.th</a>, <a href="https://www.alro.go.th" target="_blank" rel="noopener noreferrer">alro.go.th</a>, <a href="https://www.ocs.go.th" target="_blank" rel="noopener noreferrer">ocs.go.th</a>, <a href="https://www.opsmoac.go.th" target="_blank" rel="noopener noreferrer">opsmoac.go.th</a>, <a href="https://www.cdd.go.th" target="_blank" rel="noopener noreferrer">cdd.go.th</a>, rayong-pao.go.th, lddservice.org, <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">rid.go.th</a>) และ OSM 79 features</div>
@@ -328,6 +469,8 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     'กรมทรัพยากรน้ำ (DWR) & สำนักงานปลัดกระทรวงเกษตรและสหกรณ์ (สป.กษ.): ข้อมูลลำน้ำสาธารณะคลองระเวิงและคลองกรำ ต.ตาสิทธิ์ — <a href="https://www.dwr.go.th" target="_blank" rel="noopener noreferrer">https://www.dwr.go.th</a>, <a href="https://www.opsmoac.go.th" target="_blank" rel="noopener noreferrer">https://www.opsmoac.go.th</a>.',
     'ส.ป.ก. & สำนักงานคณะกรรมการกฤษฎีกา (สคก.): กฎกระทรวงกำหนดเขตพื้นที่คุ้มครองสิ่งแวดล้อม อ.ปลวกแดง จ.ระยอง พ.ศ. 2565 (คลองระเวิง, คลองภูไทร, คลองหินลอย) — <a href="https://www.alro.go.th" target="_blank" rel="noopener noreferrer">https://www.alro.go.th</a>, <a href="https://www.ocs.go.th" target="_blank" rel="noopener noreferrer">https://www.ocs.go.th</a> (รวมอ้างอิง lawplayer.com).',
     'กรมพัฒนาที่ดิน (lddservice.org), กรมการพัฒนาชุมชน (cdd.go.th), และ อบจ.ระยอง (rayong-pao.go.th): ข้อมูลคลองปลวกแดงและคลองหินลอย — <a href="https://www.cdd.go.th" target="_blank" rel="noopener noreferrer">https://www.cdd.go.th</a>.',
+    'กรมชลประทาน (สำนักบริหารจัดการน้ำและอุทกวิทยา) และศูนย์อุทกวิทยาภาคตะวันออก: ข้อมูลสถานีวัดน้ำท่า Z.62 คลองใหญ่ บ้านค่าย จ.ระยอง (ระดับตลิ่ง 6.85 ม.รทก., ความจุเต็มตลิ่ง 153.00 ลบ.ม./วินาที) — <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">https://www.rid.go.th</a>, <a href="https://www.hydro-8.com" target="_blank" rel="noopener noreferrer">https://www.hydro-8.com</a>.',
+    'รายงานสถานการณ์การระบายน้ำอ่างเก็บน้ำ จ.ระยอง: อ่างฯ ดอกกรายระบายช่วงวิกฤต 56.38 ลบ.ม./วิ (Spillway 45.45 + ช่องปกติ 10.93; ออกแบบ 340 ลบ.ม./วิ) และอ่างฯ คลองใหญ่สูบผันสูงสุด 9.0 ลบ.ม./วิ (Spillway 460 ลบ.ม./วิ) — <a href="https://www.dailynews.co.th" target="_blank" rel="noopener noreferrer">dailynews.co.th</a>, ch7.com, <a href="https://www.khaosod.co.th" target="_blank" rel="noopener noreferrer">khaosod.co.th</a>.',
     'เกณฑ์ปริมาณน้ำฝนรายวัน 5 ระดับ (ฝนเล็กน้อย–หนักมาก): กรมอุตุนิยมวิทยา (TMD) — <a href="https://www.tmd.go.th" target="_blank" rel="noopener noreferrer">https://www.tmd.go.th</a>.',
     'แผนป้องกันและบรรเทาสาธารณภัยจังหวัดระยอง (ลุ่มน้ำสาขาคลองใหญ่–แม่น้ำระยอง 1,630 ตร.กม.): กรมป้องกันและบรรเทาสาธารณภัย — <a href="https://www.disaster.go.th" target="_blank" rel="noopener noreferrer">https://www.disaster.go.th</a>.',
     'ข้อมูลภูมิศาสตร์แม่น้ำระยอง (ห้วยท่าจาม → คลองใหญ่ → แม่น้ำระยอง ~70 กม. → อ่าวไทย): <a href="https://th.wikipedia.org/wiki/%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87" target="_blank" rel="noopener noreferrer">Wikipedia แม่น้ำระยอง</a> และข้อมูลอ่างฯ คลองใหญ่ (45.47 MCM, 218 ตร.กม.) จากกรมชลประทาน.',

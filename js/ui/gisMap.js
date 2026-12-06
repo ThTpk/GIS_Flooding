@@ -138,6 +138,7 @@ export class TasitGisMap {
     this.layers = {
       boundary_tasit: true,
       osm_waterways: true,
+      canal_overflow_zones: true,
       dem_elevation_msl: true,
       inundation_msl: true,
       flood_risk_heatmap: false,
@@ -447,6 +448,97 @@ export class TasitGisMap {
     `;
   }
 
+  _renderCanalInspector(canalResult, focusArea = null) {
+    if (!this.inspectorEl || !canalResult) return;
+    const geomBadge = canalResult.is_demo_geometry
+      ? '<span class="badge-demo">Demo Geometry (รอสำรวจเส้น)</span>'
+      : '<span class="badge-verified">ข้อมูลจริง OSM+DEM</span>';
+    const paramBadge = '<span class="badge-demo">Demo Cross-Section</span>';
+    const gaugeLine = canalResult.official_gauge_reference
+      ? `<div class="citation-line" style="margin-top:4px;color:#0369a1;"><strong>สถานีวัดน้ำจริง ${canalResult.official_gauge_reference.station_id}:</strong> ${canalResult.official_gauge_reference.station_name} — ตลิ่ง ${canalResult.official_gauge_reference.bank_level_m_msl} ม.รทก. | ความจุ <strong>${canalResult.official_gauge_reference.official_bankfull_capacity_cms.toFixed(2)} ลบ.ม./วิ</strong> (${canalResult.official_gauge_reference.source})</div>`
+      : '';
+    const areaBlock = focusArea
+      ? `<div class="citation-line" style="margin-top:4px;"><strong>จุดล้นที่เลือก:</strong> ${focusArea.area_name_th} (${focusArea.moo}) | <strong>ถนนกระทบ:</strong> ${focusArea.road_impact} | <strong>สถานะพิกัด:</strong> ${focusArea.coord_status === 'verified_reference_point' ? 'พิกัดอ้างอิงจริง' : 'ประมาณการตามแนวคลอง'}</div>`
+      : `<div class="citation-line" style="margin-top:4px;"><strong>พื้นที่เสี่ยงล้นตลิ่ง:</strong> ${(canalResult.overflowAreas || []).map((a) => `${a.area_name_th} (${a.moo})`).join('; ')}</div>`;
+
+    const condLabel = canalResult.canalCondition === 'clean' ? 'คลองสะอาด (ขุดลอก)' : 'คลองตื้นเขิน/สิ่งกีดขวาง';
+    const rainMm = this.simState?.canalCapacities?.rain24hMm ?? 0;
+
+    this.inspectorEl.innerHTML = `
+      <div class="inspector-title">${canalResult.name_th} ${geomBadge} ${paramBadge}</div>
+      <div class="inspector-meta">
+        <span>สถานะ (ฝน ${rainMm.toFixed(0)} มม. | ${condLabel}): <strong style="color:${canalResult.loadStatus.color}">${canalResult.loadStatus.label_th} (${canalResult.loadPct.toFixed(0)}%)</strong></span>
+        <span>ความจุ Q<sub>bankfull</sub>: <strong>${canalResult.qBankfullCms.toFixed(2)} ลบ.ม./วิ</strong> (สะอาด ${canalResult.qBankfullCleanCms.toFixed(1)} / ตื้นเขิน ${canalResult.qBankfullSiltedCms.toFixed(1)})</span>
+        <span>น้ำไหลเข้า Q<sub>in</sub>: <strong>${canalResult.qInCms.toFixed(2)} ลบ.ม./วิ</strong></span>
+        <span>น้ำล้นสะสม: <strong>${(canalResult.overflowVolumeM3 / 1000).toFixed(1)} พัน ลบ.ม.</strong></span>
+        <span>เกณฑ์ฝนเริ่มล้น P<sub>crit,24h</sub>: <strong>${canalResult.pCritActiveMm.toFixed(1)} มม.</strong> (ตื้นเขิน ${canalResult.pCritSiltedMm.toFixed(1)} / สะอาด ${canalResult.pCritCleanMm.toFixed(1)} มม.)</span>
+        <span>ความยาว/ลาดชัน (L/S): <strong>${canalResult.length_m.toLocaleString()} ม. / ${canalResult.slope_s.toFixed(5)}</strong></span>
+      </div>
+      ${areaBlock}
+      ${gaugeLine}
+      <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${canalResult.geometry_source} | หน้าตัดออกแบบ (${canalResult.design_cross_section.bottom_width_m}×${canalResult.design_cross_section.bank_depth_m} ม., n=${canalResult.effectiveManningN.toFixed(3)}) ใช้เพื่อการจำลองจนกว่าจะรังวัดจริง</p>
+    `;
+  }
+
+  focusCanalOverflow(canalResult) {
+    if (!this.map || !canalResult) return;
+    const L = window.L;
+    if (this.highlightGroup) this.highlightGroup.clearLayers();
+
+    if (!this.layers.canal_overflow_zones) {
+      this.setLayerVisible('canal_overflow_zones', true);
+    }
+    if (canalResult.osm_way_ids?.length > 0 && !this.layers.osm_waterways) {
+      this.setLayerVisible('osm_waterways', true);
+    }
+
+    const focusPoints = [];
+    const matchedLayers = [];
+    for (const wayStr of canalResult.osm_way_ids || []) {
+      const osmNum = Number(String(wayStr).replace('way/', ''));
+      const layer = this.osmLayerById.get(osmNum);
+      if (layer) matchedLayers.push(layer);
+    }
+
+    for (const l of matchedLayers) {
+      const gj = l.toGeoJSON();
+      L.geoJSON(gj, {
+        style: { color: '#facc15', weight: 7, opacity: 0.85 }
+      }).addTo(this.highlightGroup);
+    }
+
+    const areas = canalResult.overflowAreas || [];
+    areas.forEach((area, idx) => {
+      focusPoints.push([area.lat, area.lon]);
+      L.circleMarker([area.lat, area.lon], {
+        radius: 14,
+        color: '#facc15',
+        weight: 3.5,
+        dashArray: area.is_demo_geometry ? '5,3' : null,
+        fillColor: canalResult.loadStatus.color,
+        fillOpacity: 0.45
+      })
+        .bindTooltip(
+          `${area.area_name_th} — ${canalResult.loadStatus.short_th} (${canalResult.loadPct.toFixed(0)}% | เกณฑ์ล้น ${canalResult.pCritActiveMm.toFixed(1)} มม.)`,
+          { permanent: idx === 0, direction: 'top', className: canalResult.isOverflowing ? 'map-label-flooded' : 'map-label-normal' }
+        )
+        .addTo(this.highlightGroup);
+    });
+
+    if (focusPoints.length > 0) {
+      if (matchedLayers.length > 0) {
+        const grp = L.featureGroup([...matchedLayers, ...focusPoints.map((pt) => L.marker(pt))]);
+        this.map.fitBounds(grp.getBounds(), { padding: [50, 50], maxZoom: 14 });
+      } else if (focusPoints.length === 1) {
+        this.map.setView(focusPoints[0], 13);
+      } else {
+        this.map.fitBounds(focusPoints, { padding: [60, 60], maxZoom: 13 });
+      }
+    }
+
+    this._renderCanalInspector(canalResult, areas[0] || null);
+  }
+
   zoomBy(delta) {
     if (!this.map) return;
     if (delta > 1) this.map.zoomIn();
@@ -605,8 +697,20 @@ export class TasitGisMap {
         1498997895: 'คลองหนองกรับ'
       };
 
+      const canalMapByWay = this.simState?.canalCapacities?.canalByOsmWayId || null;
+
       L.geoJSON(this.waterwaysGeoJson, {
         style: (feat) => {
+          const osmId = feat.properties?.osm_id;
+          const modeledCanal = canalMapByWay?.get(osmId);
+          if (modeledCanal) {
+            const weight = modeledCanal.isOverflowing ? 5.2 : (modeledCanal.loadRatio >= 0.80 ? 4.4 : 3.6);
+            return {
+              color: modeledCanal.loadStatus.color,
+              weight,
+              opacity: 0.96
+            };
+          }
           const cat = feat.properties?.category;
           const inPoly = feat.properties?.in_tasit_poly;
           if (cat === 'river') return { color: '#1d4ed8', weight: inPoly ? 3.8 : 3.2, opacity: 0.92 };
@@ -621,23 +725,32 @@ export class TasitGisMap {
           const p = feat.properties || {};
           if (p.osm_id) this.osmLayerById.set(p.osm_id, layer);
 
+          const modeledCanal = canalMapByWay?.get(p.osm_id);
           const hasOsmName = Boolean(p.name && p.name.trim());
           const displayName = hasOsmName
             ? p.name
             : (p.context_label_th || `${catNames[p.category] || p.category} (ไม่ระบุชื่อใน OSM)`);
 
+          const statusSuffix = modeledCanal
+            ? ` [${modeledCanal.loadStatus.short_th} ${modeledCanal.loadPct.toFixed(0)}%]`
+            : '';
+
           if (labelWayIds.has(p.osm_id)) {
-            layer.bindTooltip(shortLabels[p.osm_id] || displayName, {
+            layer.bindTooltip(`${shortLabels[p.osm_id] || displayName}${statusSuffix}`, {
               permanent: true,
               direction: 'center',
-              className: 'map-label-water'
+              className: modeledCanal?.isOverflowing ? 'map-label-flooded' : 'map-label-water'
             });
           } else {
-            layer.bindTooltip(`${displayName} [OSM]`, { sticky: true });
+            layer.bindTooltip(`${displayName}${statusSuffix} [OSM]`, { sticky: true });
           }
 
           layer.on('click', (e) => {
             L.DomEvent.stopPropagation(e);
+            if (modeledCanal) {
+              this._renderCanalInspector(modeledCanal);
+              return;
+            }
             const nameBadge = hasOsmName
               ? '<span class="badge-verified">มีชื่อใน OSM</span>'
               : '<span class="badge-demo">ไม่ระบุแท็กชื่อใน OSM</span>';
@@ -675,6 +788,52 @@ export class TasitGisMap {
           `;
         })
         .addTo(this.overlayGroups.osm_waterways);
+    }
+
+    // 1.6 Layer: จุดเสี่ยงคลองล้นตลิ่งตามปริมาณฝน (เขียว <80%, ส้ม 80-100%, แดง >100%)
+    const overflowZones = this.simState?.canalCapacities?.overflowZones || [];
+    for (const area of overflowZones) {
+      const color = area.loadStatus.color;
+      if (area.isOverflowing) {
+        L.circleMarker([area.lat, area.lon], {
+          radius: 15,
+          color: '#dc2626',
+          weight: 2,
+          opacity: 0.7,
+          fillColor: '#ef4444',
+          fillOpacity: 0.22,
+          interactive: false
+        }).addTo(this.overlayGroups.canal_overflow_zones);
+      }
+
+      const ptMarker = L.circleMarker([area.lat, area.lon], {
+        radius: area.isOverflowing ? 9.5 : 8,
+        color: '#ffffff',
+        weight: 2,
+        dashArray: area.is_demo_geometry ? '3,2' : null,
+        fillColor: color,
+        fillOpacity: 0.95
+      });
+
+      const tooltipText = [
+        `<strong>${area.area_name_th}</strong> (${area.moo})`,
+        `คลอง: ${area.canal_name_th.split(' (')[0]}`,
+        `ถนน: ${area.road_impact}`,
+        `ภาระน้ำ: ${area.loadStatus.short_th} (${(area.loadRatio * 100).toFixed(0)}%) | เริ่มล้น: ${area.pCritActiveMm.toFixed(1)} มม.`
+      ].join('<br>');
+
+      ptMarker.bindTooltip(tooltipText, {
+        sticky: true,
+        direction: 'top'
+      });
+
+      ptMarker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        const canalObj = this.simState?.canalCapacities?.canals?.find((c) => c.id === area.canal_id);
+        if (canalObj) this._renderCanalInspector(canalObj, area);
+      });
+
+      ptMarker.addTo(this.overlayGroups.canal_overflow_zones);
     }
 
     // 2. Layer: ความสูงพื้นที่จากระดับน้ำทะเล (Smooth Interpolated Raster + Contour Lines ทุก 10 ม.รทก.)

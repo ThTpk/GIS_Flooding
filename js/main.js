@@ -8,6 +8,7 @@ import { buildSpatialGrid, runOverland2dSimulation } from './models/overland2d.j
 import { computeAhpFloodRisk } from './models/ahpRisk.js';
 import { assessInundationByMsl } from './models/inundationMsl.js';
 import { evaluateDrainageBalance, evaluateAllFiveRainfallTiers } from './models/drainageModel.js';
+import { evaluateCanalCapacities } from './models/canalCapacityModel.js';
 import { TasitGisMap } from './ui/gisMap.js';
 import {
   renderSimulationOutputs,
@@ -24,7 +25,7 @@ async function loadJson(path) {
   return res.json();
 }
 
-function evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, mutateGrid = false) {
+function evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, canalModelData, canalCondition = 'silted', mutateGrid = false) {
   const rainfall = computeRainfallAndEws(tasitParams, simParams);
   const basin = evaluateBasinHydrology(tasitParams, simParams, rainfall);
   const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams, demData, boundaryGeoJson);
@@ -37,19 +38,26 @@ function evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson
     rainfall.eventRainfallMm,
     simParams
   );
-  return { rainfall, basin, ahp, drainageBalance };
+  const canalCapacities = evaluateCanalCapacities(
+    canalModelData,
+    rainfall.rain24hMm,
+    simParams,
+    canalCondition
+  );
+  return { rainfall, basin, ahp, drainageBalance, canalCapacities };
 }
 
 async function initApp() {
   const statusBannerEl = document.getElementById('data-status-banner');
   try {
-    const [tasitParams, checklists, demData, boundaryGeoJson, waterwaysGeoJson, drainageData] = await Promise.all([
+    const [tasitParams, checklists, demData, boundaryGeoJson, waterwaysGeoJson, drainageData, canalModelData] = await Promise.all([
       loadJson('./data/tasit_parameters.json'),
       loadJson('./data/action_checklists.json'),
       loadJson('./data/tasit_dem_elevation.json'),
       loadJson('./data/tasit_boundary.geojson'),
       loadJson('./data/tasit_waterways.geojson'),
-      loadJson('./data/drainage_rainfall_tiers.json')
+      loadJson('./data/drainage_rainfall_tiers.json'),
+      loadJson('./data/canal_capacity_model.json')
     ]);
 
     const grid = buildSpatialGrid(tasitParams, demData, boundaryGeoJson);
@@ -79,7 +87,8 @@ async function initApp() {
       custom_intensity_mmhr: 0,
       custom_rain_24h_mm: 0
     };
-    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, boundaryGeoJson, drainageData, false);
+    let canalCondition = 'silted';
+    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, boundaryGeoJson, drainageData, canalModelData, 'clean', false);
 
     const inputs = {
       scenarioMode: document.getElementById('input-scenario-mode'),
@@ -184,7 +193,7 @@ async function initApp() {
       valueLabels.suds.textContent = `-${simParams.suds_cn_reduction} CN`;
       valueLabels.detention.textContent = `${(simParams.detention_volume_m3 / 1000).toFixed(0)} พัน ลบ.ม.`;
 
-      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, true);
+      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, canalModelData, canalCondition, true);
       const floodLevelMsl = Number(inputs.floodMsl.value);
       valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
       const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
@@ -193,7 +202,14 @@ async function initApp() {
       gisMap.setData(grid, lastSimState, mslAssessment);
       renderSimulationOutputs(outputEls, lastSimState, baselineState, tasitParams);
       renderMslAssessmentPanel(mslPanelEl, mslAssessment, demData);
-      renderRiverAndDrainagePanel(riverDrainagePanelEl, drainageData, lastSimState.drainageBalance, allFiveTiers);
+      renderRiverAndDrainagePanel(
+        riverDrainagePanelEl,
+        drainageData,
+        lastSimState.drainageBalance,
+        allFiveTiers,
+        canalModelData,
+        lastSimState.canalCapacities
+      );
       actionCenter.render(lastSimState.rainfall.ews);
     }
 
@@ -249,6 +265,26 @@ async function initApp() {
 
     if (riverDrainagePanelEl) {
       riverDrainagePanelEl.addEventListener('click', (e) => {
+        const condBtn = e.target.closest('[data-canal-condition]');
+        if (condBtn) {
+          canalCondition = condBtn.getAttribute('data-canal-condition') === 'clean' ? 'clean' : 'silted';
+          runSimulation();
+          return;
+        }
+
+        const canalBtn = e.target.closest('[data-focus-canal]');
+        if (canalBtn) {
+          const canalId = canalBtn.getAttribute('data-focus-canal');
+          const canalObj = (lastSimState?.canalCapacities?.canals || []).find((c) => c.id === canalId);
+          if (!canalObj) return;
+          gisMap.focusCanalOverflow(canalObj);
+          const overflowCb = document.querySelector('input[data-layer="canal_overflow_zones"]');
+          if (overflowCb) overflowCb.checked = true;
+          const osmCb = document.querySelector('input[data-layer="osm_waterways"]');
+          if (osmCb && canalObj.osm_way_ids?.length > 0) osmCb.checked = true;
+          return;
+        }
+
         const btn = e.target.closest('[data-focus-water]');
         if (!btn) return;
         const catalogId = btn.getAttribute('data-focus-water');

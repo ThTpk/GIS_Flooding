@@ -23,9 +23,9 @@
   </header>
 
   <details id="data-status-banner" class="status-banner">
-    <summary><strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐานจริง OSM/Esri + แนวเขต DOPA 210602 (63.70 ตร.กม.) + ลำน้ำ/แหล่งน้ำ OSM 79 รายการ + ความสูง Copernicus DEM (24–200 ม.รทก.) + เกณฑ์ฝน TMD/ศภช. <span class="badge-demo">คลิกดูรายละเอียดข้อจำกัดสาธิต</span></summary>
+    <summary><strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐานจริง OSM/Esri + แนวเขต DOPA 210602 (63.70 ตร.กม.) + ลำน้ำ OSM 79 รายการ + ความจุจริง RID Z.62/อ่างฯ + ความสูง Copernicus DEM (24–200 ม.รทก.) + เกณฑ์ฝน TMD/ศภช. <span class="badge-demo">คลิกดูรายละเอียดข้อจำกัดสาธิต</span></summary>
     <div class="status-banner-body">
-      ข้อมูลอ้างอิงจริง: แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 79 รายการ (OpenStreetMap Overpass API), รายชื่อคลองจากประกาศราชการ (dwr.go.th, alro.go.th กฎกระทรวงฯ 2565, ocs.go.th, opsmoac.go.th, cdd.go.th, rayong-pao.go.th, rid.go.th), ห่วงโซ่แม่น้ำระยอง (~70 กม. / คลองใหญ่ 1,630 ตร.กม.), ความสูงจริง (Copernicus DEM GLO-90, 24–200 ม.รทก.), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959), เกณฑ์ฝน 5 ระดับ TMD/ศภช. | ส่วนหน้าตัดคลอง/ความจุรายโซน, สัมประสิทธิ์ IDF ทดลอง และคลองที่ยังไม่มีเส้นใน OSM (คลองภูไทร, คลองหินลอย) รอสำรวจ <strong>GNSS/RTK จริง</strong>
+      ข้อมูลอ้างอิงจริง: แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 79 รายการ (OpenStreetMap Overpass API), ความยาว (L) และความลาดชัน (S) จริง 6 คลอง (OSM + Copernicus DEM GLO-90), ค่าความจุ/ระบายจริงสถานี RID Z.62 คลองใหญ่ บ้านค่าย (153.00 m³/s @ 6.85 ม.รทก.), อ่างฯ ดอกกราย (56.38 m³/s) และอ่างฯ คลองใหญ่ (9.0 m³/s) (rid.go.th, hydro-8.com, dailynews.co.th, khaosod.co.th), รายชื่อคลองจากประกาศราชการ (dwr.go.th, alro.go.th กฎกระทรวงฯ 2565, ocs.go.th, opsmoac.go.th, cdd.go.th, rayong-pao.go.th), WMO ระยอง (1991–2020) และเกณฑ์ฝน TMD/ศภช. | ส่วนหน้าตัดคลองสี่เหลี่ยมคางหมู (<strong>Demo Cross-Section</strong>), พื้นที่รับน้ำย่อย, สัมประสิทธิ์ IDF ทดลอง และแนวคลองภูไทร/คลองปลวกแดง/คลองหินลอยเป็นค่าสาธิตตามวรรณกรรม <strong>รอสำรวจ GNSS/RTK จริง</strong>
     </div>
   </details>
 
@@ -183,6 +183,7 @@
         <div class="layer-toggles">
           <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
           <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 79)</label>
+          <label><input type="checkbox" data-layer="canal_overflow_zones" checked /> จุดเสี่ยงคลองล้นตลิ่ง (ตามปริมาณฝน)</label>
           <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
           <label><input type="checkbox" data-layer="inundation_msl" checked /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
           <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
@@ -221,6 +222,10 @@
           <span>|</span>
           <span><i class="dot" style="background:#7e22ce"></i>ขอบเขต ต.ตาสิทธิ์</span>
           <span><i class="dot" style="background:#1d4ed8"></i>น้ำท่วม + ขอบน้ำ (m MSL)</span>
+          <span>| จุดล้นคลอง:</span>
+          <span><i class="dot" style="background:#16a34a"></i>&lt;80%</span>
+          <span><i class="dot" style="background:#f97316"></i>80–100%</span>
+          <span><i class="dot" style="background:#dc2626"></i>ล้นตลิ่ง (&gt;100%)</span>
         </div>
         <div id="coords-readout">EPSG:4326 | เลื่อนเมาส์บนแผนที่เพื่อดูพิกัดและความสูง (ม.รทก.)</div>
       </div>
