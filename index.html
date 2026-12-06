@@ -29,9 +29,12 @@
     </div>
   </details>
 
+  <section id="ics-escalation-strip" class="ics-strip tech-only" aria-label="แดชบอร์ดบัญชาการเหตุการณ์ Worst-Signal 4 สัญญาณ"></section>
+  <section id="citizen-emergency-panel" class="citizen-emergency-panel" aria-label="มุมมองฉุกเฉินสำหรับประชาชน"></section>
+
   <main id="workspace-main" class="workspace">
     <!-- คอลัมน์ซ้าย: แบบจำลอง 5 สถานการณ์ & สมการ -->
-    <section class="panel panel-side" aria-label="แผงควบคุมแบบจำลองคณิตศาสตร์">
+    <section class="panel panel-side panel-controls tech-only" aria-label="แผงควบคุมแบบจำลองคณิตศาสตร์">
       <h2>1. แบบจำลอง 5 สถานการณ์ (ข้อ 6.1)</h2>
       <div class="citation-line" style="margin-bottom:8px;">กรอบจำลอง 5 สถานการณ์: แม่แบบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์ (HEC-HMS → EPA SWMM → HEC-RAS 1D/2D)</div>
 
@@ -62,13 +65,14 @@
       <div class="control-group">
         <label for="input-return-period">คาบอุบัติซ้ำฝน (Sherman IDF — สถานี Z.4/Z.15)</label>
         <select id="input-return-period">
-          <option value="2">2 ปี (ฝน 24 ชม. ~128 มม.)</option>
-          <option value="5">5 ปี (ฝน 24 ชม. ~151 มม.)</option>
-          <option value="10">10 ปี (ฝน 24 ชม. ~171 มม.)</option>
-          <option value="25" selected>25 ปี (ฝน 24 ชม. ~201.7 มม.)</option>
-          <option value="50">50 ปี (ฝน 24 ชม. ~228.5 มม.)</option>
-          <option value="100">100 ปี (ฝน 24 ชม. ~258.9 มม.)</option>
+          <option value="2">2 ปี (โอกาส 50%/ปี | ฝน 24 ชม. ~128 มม.)</option>
+          <option value="5">5 ปี (โอกาส 20%/ปี | ฝน 24 ชม. ~151 มม.)</option>
+          <option value="10">10 ปี (โอกาส 10%/ปี | ฝน 24 ชม. ~171 มม.)</option>
+          <option value="25" selected>25 ปี (โอกาส 4%/ปี | ฝน 24 ชม. ~201.7 มม.)</option>
+          <option value="50">50 ปี (โอกาส 2%/ปี | ฝน 24 ชม. ~228.5 มม.)</option>
+          <option value="100">100 ปี (โอกาส 1%/ปี | ฝน 24 ชม. ~258.9 มม.)</option>
         </select>
+        <div id="aep-hint-line" class="citation-line" style="color:#0369a1;"></div>
         <div class="citation-line">รูปสมการ IDF: กรมชลประทาน (สถานี Z.4/Z.15 อ.ปลวกแดง); สัมประสิทธิ์เป็นค่าสาธิตภาคตะวันออก | การแจกแจง Gumbel: Araveeporn (2024), KMUTNB</div>
         <div class="inline-check tech-only">
           <input id="input-custom-rain-toggle" type="checkbox" />
@@ -188,10 +192,14 @@
           <label><input type="checkbox" data-layer="inundation_msl" checked /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
           <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
           <label><input type="checkbox" data-layer="reservoir_ref" checked /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
-          <label><input type="checkbox" data-layer="canal_flow" checked /> แนวคลองสังเขป (ภูไทร/ปลวกแดง/กรำ/หินลอย) + ทล.3138/D8</label>
+          <label><input type="checkbox" data-layer="canal_flow" /> แนวคลองสังเขป (ภูไทร/ปลวกแดง/กรำ/หินลอย) + ทล.3138/D8</label>
           <label><input type="checkbox" data-layer="flood_risk_heatmap" /> แผนที่ FSI (AHP 5 ระดับ)</label>
           <label><input type="checkbox" data-layer="land_use" /> LULC (สาธิต)</label>
           <label><input type="checkbox" data-layer="twi_layer" /> ดัชนี TWI</label>
+          <label><input type="checkbox" data-layer="ics_command_posts" checked /> ศูนย์บัญชาการ กอปภ./จุดสำรอง</label>
+          <label><input type="checkbox" data-layer="ics_shelter_candidates" checked /> จุดสูงรอรับรองพักพิง (DEM 82–111 ม.)</label>
+          <label><input type="checkbox" data-layer="ics_road_crossings" checked /> จุดตัดถนน 5 สาย (เปิด/ปิดจราจร)</label>
+          <label><input type="checkbox" data-layer="ics_pump_sandbag_deployments" /> จุดวางกำลังสูบน้ำ–กระสอบทราย</label>
         </div>
         <div class="map-actions">
           <select id="input-basemap" title="เลือกแผนที่ฐาน">
@@ -241,8 +249,9 @@
 
     <!-- คอลัมน์ขวา: ประเมินน้ำท่วม ม.รทก. / ความเสี่ยงหมู่บ้าน & ศูนย์จัดการ / อ้างอิง -->
     <section class="panel panel-side" aria-label="ผลประเมินระดับน้ำทะเลปานกลาง ศูนย์บริหารจัดการ และข้อมูลโครงการ">
-      <div class="panel-tabs">
+      <div class="panel-tabs tech-only">
         <button class="panel-tab active" data-tab="river-drainage" type="button">แม่น้ำ &amp; ระบายน้ำ</button>
+        <button class="panel-tab" data-tab="ics-command" type="button">บัญชาการ ICS</button>
         <button class="panel-tab" data-tab="msl-inundation" type="button">ประเมิน ม.รทก.</button>
         <button class="panel-tab" data-tab="risk-action" type="button">AHP &amp; จัดการ</button>
         <button class="panel-tab" data-tab="governance" type="button">แผน &amp; อ้างอิง</button>
@@ -250,6 +259,10 @@
 
       <div id="tab-river-drainage">
         <div id="river-drainage-panel"></div>
+      </div>
+
+      <div id="tab-ics-command" style="display:none;">
+        <div id="ics-command-panel"></div>
       </div>
 
       <div id="tab-msl-inundation" style="display:none;">

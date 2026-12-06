@@ -1,24 +1,41 @@
 /**
  * actionCenter.js
- * ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ เชื่อมโยงเกณฑ์เตือนภัย ศภช. และแสดงแหล่งอ้างอิงทุกส่วน
+ * ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ เชื่อมโยงเกณฑ์เตือนภัย ศภช. และบันทึกสถานะใน localStorage (tasit_ics_ops_state_v1)
  */
+
+import { loadIcsOpsState, saveIcsOpsState } from '../models/icsEscalation.js';
 
 export class FloodActionCenter {
   constructor(containerEl, checklistsData) {
     this.containerEl = containerEl;
     this.data = checklistsData;
-    this.checkedIds = new Set();
+    const savedOps = loadIcsOpsState();
+    this.checkedIds = new Set(savedOps.checked_action_center_tasks || []);
     this.role = 'official';
     this.currentEws = null;
+    this.currentEscalation = null;
   }
 
   setRole(role) {
     this.role = role;
-    if (this.currentEws) this.render(this.currentEws);
+    if (this.currentEws) this.render(this.currentEws, this.currentEscalation);
   }
 
-  render(ews) {
+  _persistChecked() {
+    const ops = loadIcsOpsState();
+    ops.checked_action_center_tasks = Array.from(this.checkedIds);
+    saveIcsOpsState(ops);
+  }
+
+  clearChecked() {
+    this.checkedIds.clear();
+    this._persistChecked();
+    if (this.currentEws) this.render(this.currentEws, this.currentEscalation);
+  }
+
+  render(ews, escalation = null) {
     this.currentEws = ews;
+    this.currentEscalation = escalation;
     const banner = this.data.ews_guidance[ews.id] || this.data.ews_guidance.normal;
     const isOfficial = this.role === 'official';
 
@@ -48,11 +65,15 @@ export class FloodActionCenter {
       `;
     }).join('');
 
+    const icsPill = escalation
+      ? `<span class="matrix-pill" style="background:${escalation.levelMeta.badgeBg};color:${escalation.levelMeta.badgeText};border:1px solid ${escalation.levelMeta.color};margin-left:6px;">ICS ${escalation.levelMeta.label_th}</span>`
+      : '';
+
     this.containerEl.innerHTML = `
       <div class="action-banner" style="border-left: 5px solid ${ews.color}">
-        <div class="action-banner-title">${banner.title}</div>
+        <div class="action-banner-title">${banner.title}${icsPill}</div>
         <div class="action-banner-summary">${banner.summary}</div>
-        <div class="action-role-note">มุมมอง: <strong>${isOfficial ? 'เจ้าหน้าที่ อบต.ตาสิทธิ์ (กอปภ.อบต.)' : 'ประชาชน ต.ตาสิทธิ์'}</strong></div>
+        <div class="action-role-note">มุมมอง: <strong>${isOfficial ? 'เจ้าหน้าที่ อบต.ตาสิทธิ์ (กอปภ.อบต.)' : 'ประชาชน ต.ตาสิทธิ์'}</strong> (บันทึกอัตโนมัติใน localStorage)</div>
         <div class="citation-line">อ้างอิง: ${banner.source} | <a href="https://www.thaiwater.net" target="_blank" rel="noopener noreferrer">ศภช./สสน.</a> • <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">กรมชลประทาน</a> • <a href="https://hdms.doh.go.th" target="_blank" rel="noopener noreferrer">ทล. HDMS</a></div>
       </div>
       <div class="phases-list">${phasesHtml}</div>
@@ -63,6 +84,7 @@ export class FloodActionCenter {
         const id = e.target.getAttribute('data-task-id');
         if (e.target.checked) this.checkedIds.add(id);
         else this.checkedIds.delete(id);
+        this._persistChecked();
       });
     });
   }

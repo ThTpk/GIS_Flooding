@@ -7,6 +7,7 @@
  */
 
 import { bilinearSample, pointInBoundary } from '../models/overland2d.js';
+import { ROAD_STATUS_META } from '../models/icsEscalation.js';
 
 function latToMercY(latDeg) {
   const rad = (latDeg * Math.PI) / 180;
@@ -144,13 +145,19 @@ export class TasitGisMap {
       flood_risk_heatmap: false,
       verified_points: true,
       reservoir_ref: true,
-      canal_flow: true,
+      canal_flow: false,
+      flood_risk_heatmap: false,
       land_use: false,
-      twi_layer: false
+      twi_layer: false,
+      ics_command_posts: true,
+      ics_shelter_candidates: true,
+      ics_road_crossings: true,
+      ics_pump_sandbag_deployments: false
     };
 
     this.simState = null;
     this.mslAssessment = null;
+    this.icsState = null;
     this.map = null;
     this.basemaps = {};
     this.activeBasemapKey = 'osm';
@@ -330,6 +337,8 @@ export class TasitGisMap {
     waterwayPane.style.zIndex = 430;
     const highlightPane = this.map.createPane('highlightPane');
     highlightPane.style.zIndex = 460;
+    const icsPane = this.map.createPane('icsPane');
+    icsPane.style.zIndex = 475;
 
     this.basemaps = {
       osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -431,8 +440,7 @@ export class TasitGisMap {
           style: { color: '#facc15', weight: 6, opacity: 0.9, fillColor: '#facc15', fillOpacity: 0.35 }
         }).addTo(this.highlightGroup);
       }
-    } else if (schematicLayer) {
-      if (!this.layers.canal_flow) this.setLayerVisible('canal_flow', true);
+    } else if (schematicLayer && this.layers.canal_flow) {
       const latlngs = schematicLayer.getLatLngs();
       L.polyline(latlngs, {
         pane: 'highlightPane',
@@ -532,8 +540,7 @@ export class TasitGisMap {
     }
 
     const schematicLayer = this.schematicLayerByCanalId.get(canalResult.id);
-    if (schematicLayer) {
-      if (!this.layers.canal_flow) this.setLayerVisible('canal_flow', true);
+    if (schematicLayer && this.layers.canal_flow) {
       L.polyline(schematicLayer.getLatLngs(), {
         pane: 'highlightPane',
         color: '#facc15',
@@ -576,6 +583,25 @@ export class TasitGisMap {
     this._renderCanalInspector(canalResult, areas[0] || null);
   }
 
+  focusCoordinates(lat, lon, zoom = 15, label = null) {
+    if (!this.map) return;
+    const L = window.L;
+    if (this.highlightGroup) this.highlightGroup.clearLayers();
+    this.map.setView([lat, lon], zoom);
+    const halo = L.circleMarker([lat, lon], {
+      pane: 'highlightPane',
+      radius: 15,
+      color: '#facc15',
+      weight: 4,
+      fillColor: '#facc15',
+      fillOpacity: 0.3
+    });
+    if (label) {
+      halo.bindTooltip(label, { permanent: true, direction: 'top', className: 'map-label-normal' });
+    }
+    halo.addTo(this.highlightGroup);
+  }
+
   zoomBy(delta) {
     if (!this.map) return;
     if (delta > 1) this.map.zoomIn();
@@ -592,10 +618,11 @@ export class TasitGisMap {
     }
   }
 
-  setData(grid, simState, mslAssessment) {
+  setData(grid, simState, mslAssessment, icsState = undefined) {
     this.grid = grid;
     this.simState = simState;
     this.mslAssessment = mslAssessment;
+    if (icsState !== undefined) this.icsState = icsState;
     this.render();
   }
 
@@ -1128,6 +1155,187 @@ export class TasitGisMap {
         `;
       });
       m.addTo(this.overlayGroups.reservoir_ref);
+    }
+
+    // 9. 4 Operational ICS Layers (ศูนย์บัญชาการ, จุดพักพิงรอรับรอง, จุดตัดถนน 5 สาย, จุดวางกำลังสูบน้ำ-กระสอบทราย)
+    if (this.icsState?.specData && this.icsState?.opsState) {
+      const { specData, opsState, escalation } = this.icsState;
+      const opLayers = specData.gis_operational_layers || [];
+      const cmdDef = opLayers.find((l) => l.layer_id === 'ics_command_posts');
+      const shDef = opLayers.find((l) => l.layer_id === 'ics_shelter_candidates');
+      const roadDef = opLayers.find((l) => l.layer_id === 'ics_road_crossings');
+      const pumpDef = opLayers.find((l) => l.layer_id === 'ics_pump_sandbag_deployments');
+
+      // 9.1 ics_command_posts
+      for (const cp of cmdDef?.features || []) {
+        const isPrimary = cp.role === 'PRIMARY_COMMAND_POST';
+        const warn = isPrimary && escalation?.commandPostWarning?.needsRelocationWarning;
+        if (warn) {
+          L.circleMarker([cp.lat, cp.lon], {
+            pane: 'icsPane',
+            radius: 17,
+            color: '#dc2626',
+            weight: 2.5,
+            fillColor: '#ef4444',
+            fillOpacity: 0.25,
+            interactive: false
+          }).addTo(this.overlayGroups.ics_command_posts);
+        }
+        const m = L.circleMarker([cp.lat, cp.lon], {
+          pane: 'icsPane',
+          radius: isPrimary ? 9.5 : 8,
+          color: '#ffffff',
+          weight: 2.5,
+          dashArray: cp.requires_field_verification_by_sao ? '4,3' : null,
+          fillColor: warn ? '#dc2626' : (isPrimary ? '#1e3a8a' : '#0f766e'),
+          fillOpacity: 0.96
+        });
+        const ttText = warn
+          ? `⚠️ กอปภ. อบต.ตาสิทธิ์ (77 ม.): เตรียมย้ายขึ้นชั้น 2 / จุดสูง >85 ม.รทก.`
+          : `${isPrimary ? '🏛️ ศูนย์บัญชาการ กอปภ.อบต.ตาสิทธิ์' : '🏕️ ศูนย์สำรองแนะนำ (>85 ม.รทก.)'} (${cp.dem_elevation_m_msl} ม.)`;
+        m.bindTooltip(ttText, {
+          permanent: Boolean(warn),
+          sticky: !warn,
+          direction: 'top',
+          className: warn ? 'map-label-flooded' : 'map-label-normal'
+        });
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this.inspectorEl.innerHTML = `
+            <div class="inspector-title">${cp.name_th} ${cp.is_verified_location ? '<span class="badge-verified">จุดจริง อบต.</span>' : '<span class="badge-demo">รอตรวจหน้างาน</span>'}</div>
+            <div class="inspector-meta">
+              <span>ความสูง DEM: <strong>${cp.dem_elevation_m_msl} ม.รทก.</strong></span>
+              ${isPrimary ? `<span>เกณฑ์เตือนย้าย: <strong>>= ${cp.relocate_warning_msl} ม.รทก.</strong></span>` : ''}
+              ${cp.phone ? `<span>โทร: <strong>${cp.phone}</strong></span>` : ''}
+              <span>จุดประสาน ทต.จอมพลฯ: <strong>ม.3 (79 ม.รทก.)</strong></span>
+            </div>
+            <p class="inspector-note">${isPrimary ? (escalation?.commandPostWarning?.message_th || '') : 'โซนสูง >85 ม.รทก. สำหรับย้ายศูนย์สำรองกรณีฉุกเฉิน'}</p>
+          `;
+        });
+        m.addTo(this.overlayGroups.ics_command_posts);
+      }
+
+      // 9.2 ics_shelter_candidates (จุด DEM + จุดเพิ่มเองหน้างาน)
+      const allShelters = [
+        ...(shDef?.features || []),
+        ...(opsState.custom_shelters || []).filter((s) => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)))
+      ];
+      for (const sh of allShelters) {
+        const st = opsState.shelters?.[sh.id] || sh;
+        const verified = Boolean(st.verified_by_sao);
+        const checksDone = Array.isArray(st.checklist_5) ? st.checklist_5.filter(Boolean).length : 0;
+        const cap = Number(st.capacity_people) || 0;
+        const ev = Number(st.current_evacuees) || 0;
+
+        const m = L.circleMarker([Number(sh.lat), Number(sh.lon)], {
+          pane: 'icsPane',
+          radius: 9,
+          color: verified ? '#ffffff' : '#b45309',
+          weight: 2.5,
+          dashArray: verified ? null : '4,3',
+          fillColor: verified ? '#16a34a' : '#fef3c7',
+          fillOpacity: 0.95
+        });
+        m.bindTooltip(
+          `${verified ? '✔ ศูนย์พักพิง (รับรองแล้ว)' : '⏳ รอตรวจรับรองหน้างาน'}: ${sh.name_th} (${sh.dem_elevation_m_msl ?? '-'} ม.รทก.)`,
+          { sticky: true, direction: 'top' }
+        );
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this.inspectorEl.innerHTML = `
+            <div class="inspector-title">${sh.name_th} ${verified ? '<span class="badge-verified">ตรวจรับรองแล้ว (พร้อมเปิดใช้งาน)</span>' : '<span class="badge-demo">รอตรวจรับรองหน้างาน</span>'}</div>
+            <div class="inspector-meta">
+              <span>หมู่บ้าน: <strong>ม.${sh.moo}</strong></span>
+              <span>ความสูง DEM: <strong>${sh.dem_elevation_m_msl ?? '-'} ม.รทก.</strong></span>
+              <span>ตรวจเกณฑ์ 5 ข้อ: <strong>${checksDone}/5 ข้อ</strong></span>
+              <span>ความจุ/ผู้พักพิง: <strong>${ev}/${cap} คน</strong></span>
+            </div>
+            <p class="inspector-note"><strong>คำเตือนความปลอดภัย:</strong> ห้ามใช้พื้นที่ลุ่มต่ำ ม.1 (64 ม.รทก.) และ ม.4 (71 ม.รทก.) เป็นศูนย์พักพิงระยะยาว — ไปรับรองจุดนี้ได้ที่แท็บ "บัญชาการ ICS"</p>
+          `;
+        });
+        m.addTo(this.overlayGroups.ics_shelter_candidates);
+      }
+
+      // 9.3 ics_road_crossings (5 สายหลัก พร้อมสีตามสถานะจริง + แนะนำจากแบบจำลอง)
+      const canalsList = this.simState?.canalCapacities?.canals || [];
+      for (const rd of roadDef?.features || []) {
+        const code = opsState.road_statuses?.[rd.id] || rd.default_status || 'OPEN';
+        const rMeta = ROAD_STATUS_META[code] || ROAD_STATUS_META.OPEN;
+        const linkedCanal = canalsList.find((c) => c.id === rd.linked_canal_id);
+        const modelWarnsOverflow = Boolean(linkedCanal && linkedCanal.loadRatio >= 1.0);
+
+        if (modelWarnsOverflow && code === 'OPEN') {
+          L.circleMarker([rd.lat, rd.lon], {
+            pane: 'icsPane',
+            radius: 13,
+            color: '#f97316',
+            weight: 2,
+            dashArray: '3,3',
+            fillOpacity: 0.1,
+            interactive: false
+          }).addTo(this.overlayGroups.ics_road_crossings);
+        }
+
+        const m = L.circleMarker([rd.lat, rd.lon], {
+          pane: 'icsPane',
+          radius: 8,
+          color: '#0f172a',
+          weight: 2,
+          fillColor: rMeta.color,
+          fillOpacity: 0.95
+        });
+        m.bindTooltip(
+          `🛣️ ${rd.name_th}: <strong>${rMeta.label_th}</strong>${linkedCanal ? `<br>คลองเชื่อมโยง L_R ${(linkedCanal.loadRatio * 100).toFixed(0)}% (P<sub>crit</sub> ${rd.critical_rain_silted_mm}/${rd.critical_rain_clean_mm} มม.)` : ''}`,
+          { sticky: true, direction: 'top' }
+        );
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this.inspectorEl.innerHTML = `
+            <div class="inspector-title">จุดตัดถนน: ${rd.name_th} <span class="matrix-pill" style="background:${rMeta.badgeBg};color:${rMeta.badgeText};border:1px solid ${rMeta.color};">${rMeta.label_th}</span></div>
+            <div class="inspector-meta">
+              <span>พื้นที่: <strong>${rd.moo}</strong></span>
+              <span>เกณฑ์ฝนล้นคลอง (ตื้นเขิน/สะอาด): <strong>${rd.critical_rain_silted_mm} / ${rd.critical_rain_clean_mm} มม.</strong></span>
+              <span>หน่วยงานถนน: <strong>${rd.road_agency}</strong></span>
+              ${linkedCanal ? `<span>ภาระคลองปัจจุบัน: <strong style="color:${linkedCanal.loadStatus.color}">${linkedCanal.loadPct.toFixed(0)}%</strong></span>` : ''}
+            </div>
+            <p class="inspector-note">สามารถเปลี่ยนสถานะเปิด/ระวังรถเล็ก/ปิดทาง ได้ในแท็บ "บัญชาการ ICS" (บันทึกใน localStorage ทันที)</p>
+          `;
+        });
+        m.addTo(this.overlayGroups.ics_road_crossings);
+      }
+
+      // 9.4 ics_pump_sandbag_deployments (ทรัพยากรสูบน้ำ–กระสอบทรายรายโซน)
+      for (const pz of pumpDef?.seed_zones || []) {
+        const res = opsState.resources_by_zone?.[pz.zone_id] || {};
+        const pStatus = res.pump_status || 'STANDBY';
+        const col = pStatus === 'FAULT' ? '#dc2626' : (pStatus === 'RUNNING' ? '#0d9488' : '#0284c7');
+        const m = L.circleMarker([pz.lat, pz.lon], {
+          pane: 'icsPane',
+          radius: 8.5,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: col,
+          fillOpacity: 0.94
+        });
+        m.bindTooltip(
+          `⚙️ ${pz.name_th}: สูบ ${res.pumps_count || 0} เครื่อง (${Number(res.total_pump_cms || 0).toFixed(1)} m³/s) | ${pStatus} | กระสอบ ${(res.sandbags_deployed || 0).toLocaleString()} ใบ`,
+          { sticky: true, direction: 'top' }
+        );
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this.inspectorEl.innerHTML = `
+            <div class="inspector-title">${pz.name_th} ${res.is_user_verified_inventory ? '<span class="badge-verified">ยอดตรวจนับหน้างานจริง</span>' : '<span class="badge-demo">ค่าตั้งต้นแบบจำลอง (ปรับแก้ตามจริงได้)</span>'}</div>
+            <div class="inspector-meta">
+              <span>เครื่องสูบน้ำ: <strong>${res.pumps_count || 0} เครื่อง (${Number(res.total_pump_cms || 0).toFixed(1)} m³/s)</strong></span>
+              <span>สถานะสูบ: <strong>${pStatus}</strong></span>
+              <span>กระสอบทราย: <strong>${(res.sandbags_deployed || 0).toLocaleString()} ใบ</strong></span>
+              <span>เรือ / รถยกสูง: <strong>${res.boats_count || 0} ลำ / ${res.trucks_count || 0} คัน</strong></span>
+            </div>
+            <p class="inspector-note">${pz.note_th}</p>
+          `;
+        });
+        m.addTo(this.overlayGroups.ics_pump_sandbag_deployments);
+      }
     }
   }
 }

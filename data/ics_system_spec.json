@@ -1,0 +1,341 @@
+{
+  "metadata": {
+    "title": "ICS Information System Technical Specification — อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง",
+    "version": "1.0.0",
+    "last_updated": "2026-12-06",
+    "prepared_by": "ผู้บริหารเหตุการณ์ฉุกเฉินน้ำท่วม (Flood Incident Commander) — ทีม GIS_Flooding",
+    "target_developer": "Agent 2 (GIS & Flood Web Developer)",
+    "target_webapp_root": "webapp/",
+    "hosting_architecture": "Client-side Static Web Application (GitHub Pages: Vanilla HTML/CSS/ES Modules + Leaflet 1.9.4 + localStorage + JSON/Markdown Export)",
+    "source_matrix": "emergency/02_incident_action_matrix.json",
+    "source_playbook": "emergency/01_flood_ics_playbook_tasit.md",
+    "transparency_policy": {
+      "require_demo_and_verification_labels": true,
+      "no_fabricated_equipment_or_official_shelters": true,
+      "unverified_shelter_badge_th": "รอตรวจรับรองหน้างาน",
+      "placeholder_pump_badge_th": "ค่าตั้งต้นแบบจำลอง (ปรับแก้ตามจริงได้)"
+    }
+  },
+  "ui_modules": [
+    {
+      "module_path": "js/models/icsEscalation.js",
+      "type": "model",
+      "responsibility": "ประเมินระดับเหตุการณ์ 0–3 แบบ Worst-Signal Escalation จาก 4 สัญญาณ (rain24hMm, maxCanalLoadRatio, reservoirStatusLevel, waterLevelMsl) พร้อมระบุ Primary Trigger, คำนวณ AEP = 1/T และสร้างข้อความ SitRep/CBS/Citizen Alert",
+      "exports": [
+        "evaluateWorstSignalEscalation(signals)",
+        "computeAnnualExceedanceProbability(returnPeriodYears)",
+        "buildSitRepText(state)",
+        "buildCbsRequestText(state)",
+        "buildCitizenAlertText(state)"
+      ]
+    },
+    {
+      "module_path": "js/ui/icsCommandPanel.js",
+      "type": "ui",
+      "responsibility": "เรนเดอร์แถบ Worst-Signal 4 สัญญาณ, คำเตือน AEP/Model vs Forecast, ลิงก์ตรวจเทียบข้อมูลสด 4 แหล่ง, แท็บบัญชาการ ICS (Checklist รายบทบาทบันทึกใน localStorage), SOP 5 จุดเสี่ยง, ตัวจัดการทรัพยากร/ศูนย์พักพิง, เครื่องมือสร้าง SitRep/CBS/ประกาศประชาชน และตารางสายด่วน 11 หน่วยงาน"
+    },
+    {
+      "module_path": "js/ui/citizenEmergencyView.js",
+      "type": "ui",
+      "responsibility": "มุมมองโหมดประชาชน (body.citizen-mode) แสดงสถานะหมู่บ้าน ม.1–ม.4, สถานะถนนเปิด/ปิด, ศูนย์พักพิง (แสดงเฉพาะที่ตรวจรับรองแล้ว หรือแจ้งเตือนรอตรวจรับรองพร้อมโซนสูงแนะนำ), และปุ่มสายด่วนโทรออก"
+    },
+    {
+      "module_path": "js/ui/gisMap.js",
+      "type": "ui_extension",
+      "responsibility": "เพิ่ม 4 operational ICS Leaflet layers (ics_command_posts, ics_shelter_candidates, ics_road_crossings, ics_pump_sandbag_deployments) และ focusCoordinates(lat, lon, zoom)"
+    },
+    {
+      "module_path": "js/ui/actionCenter.js",
+      "type": "ui_extension",
+      "responsibility": "อัปเกรด checkedIds จาก in-memory Set ให้บันทึกและกู้คืนจาก localStorage พร้อมเชื่อมต่อระดับ ICS ปัจจุบัน"
+    },
+    {
+      "module_path": "js/main.js",
+      "type": "controller_extension",
+      "responsibility": "เชื่อมสัญญาณผลจำลองเข้า icsEscalation, ฟัง event เปลี่ยนสถานะถนน/อ่างฯ/ทรัพยากร/ศูนย์พักพิง, อัปเดตแผนที่และโหมดประชาชนแบบเรียลไทม์"
+    }
+  ],
+  "local_storage_schema": {
+    "storage_key": "tasit_ics_ops_state_v1",
+    "version": 1,
+    "fields": {
+      "reservoir_status_level": "number (0 | 1 | 2 | 3)",
+      "reservoir_status_note": "string",
+      "checked_ics_tasks": "Record<string, { checked: boolean, checked_at: string }>",
+      "checked_action_center_tasks": "string[]",
+      "road_statuses": "Record<string, 'OPEN' | 'CAUTION_SMALL_CARS' | 'DETOUR_CLOSED'>",
+      "shelters": "Record<string, { verified_by_sao: boolean, checklist_5: boolean[], capacity_people: number, current_evacuees: number, note: string }>",
+      "custom_shelters": "Array<{ id: string, name_th: string, moo: number, lat: number | null, lon: number | null, verified_by_sao: boolean, capacity_people: number, current_evacuees: number }>",
+      "resources_by_zone": "Record<string, { pumps_count: number, total_pump_cms: number, pump_status: 'STANDBY' | 'RUNNING' | 'FAULT', sandbags_deployed: number, boats_count: number, trucks_count: number, is_user_verified_inventory: boolean }>"
+    }
+  },
+  "escalation_rules": {
+    "policy": "Worst-Signal Escalation (final_level = max(rain_level, canal_lr_level, reservoir_level, msl_level))",
+    "levels": [
+      { "level": 0, "id": "level_0_normal", "code": "GREEN", "color": "#22c55e", "label_th": "ระดับ 0: ปกติ" },
+      { "level": 1, "id": "level_1_watch", "code": "YELLOW", "color": "#eab308", "label_th": "ระดับ 1: เฝ้าระวัง" },
+      { "level": 2, "id": "level_2_warning", "code": "ORANGE", "color": "#f97316", "label_th": "ระดับ 2: แจ้งเตือน / เปิด กอปภ." },
+      { "level": 3, "id": "level_3_critical_evacuation", "code": "RED", "color": "#ef4444", "label_th": "ระดับ 3: วิกฤต / อพยพ" }
+    ],
+    "signal_thresholds": {
+      "signal_1_rain_24h_mm": {
+        "level_0": "< 60.0",
+        "level_1": "60.0 - 89.9",
+        "level_2": "90.0 - 150.0",
+        "level_3": "> 150.0"
+      },
+      "signal_2_canal_load_ratio": {
+        "main_canal_ids": ["khlong_raweng_kram", "khlong_pluak_daeng", "khlong_yai"],
+        "edge_canal_ids": ["khlong_phuthai", "west_main_channel", "khlong_raweng_upper", "khlong_chak_chao_diao", "khlong_nong_krap"],
+        "level_0": "ทุกคลอง L_R < 0.80",
+        "level_1": "คลองใดคลองหนึ่ง L_R 0.80-0.99 หรือคลองชายขอบ L_R >= 1.00 ขณะคลองสายหลัก < 1.00",
+        "level_2": "คลองสายหลักอย่างน้อย 1 สาย L_R >= 1.00 (หรือทุกคลองเฉลี่ยเข้าข่ายล้นปานกลาง L_R < 1.50)",
+        "level_3": "คลองสายหลัก L_R >= 1.50 หรือคลอง >= 6 ใน 8 สายมี L_R >= 1.50"
+      },
+      "signal_3_reservoir_tailwater": [
+        { "level": 0, "label_th": "ปกติ (< รนก. หนองปลาไหล 163.75 / ดอกกราย 79.41 / คลองใหญ่ 45.47 ล้าน ลบ.ม.)" },
+        { "level": 1, "label_th": "เฝ้าระวัง (ใกล้ รนก. / เริ่มพร่องน้ำหรือสูบผันคลองใหญ่ 9.0 ลบ.ม./วิ)" },
+        { "level": 2, "label_th": "แจ้งเตือน (ระบายน้ำต่อเนื่อง เกิดน้ำหนุน Backwater ในคลองปลวกแดง–คลองใหญ่)" },
+        { "level": 3, "label_th": "วิกฤต (ระบายล้น Spillway เช่น ดอกกราย >=56.38 ลบ.ม./วิ หรือ Z.62 แตะตลิ่ง 6.85 ม.รทก. / 153 ลบ.ม./วิ)" }
+      ],
+      "signal_4_water_level_msl": {
+        "level_0": "< 65.0",
+        "level_1": "65.0 - 71.9",
+        "level_2": "72.0 - 79.9",
+        "level_3": ">= 80.0"
+      }
+    }
+  },
+  "aep_return_periods": [
+    { "T_years": 2, "aep_pct": 50.0, "label_th": "รอบ 2 ปี (โอกาสเกิด 50%/ปี)" },
+    { "T_years": 5, "aep_pct": 20.0, "label_th": "รอบ 5 ปี (โอกาสเกิด 20%/ปี)" },
+    { "T_years": 10, "aep_pct": 10.0, "label_th": "รอบ 10 ปี (โอกาสเกิด 10%/ปี)" },
+    { "T_years": 25, "aep_pct": 4.0, "label_th": "รอบ 25 ปี (โอกาสเกิด 4%/ปี)" },
+    { "T_years": 50, "aep_pct": 2.0, "label_th": "รอบ 50 ปี (โอกาสเกิด 2%/ปี)" },
+    { "T_years": 100, "aep_pct": 1.0, "label_th": "รอบ 100 ปี (โอกาสเกิด 1%/ปี)" }
+  ],
+  "live_verification_links": [
+    { "id": "gistda_flood", "name_th": "GISTDA Flood (แผนที่น้ำท่วมดาวเทียม)", "url": "http://flood.gistda.or.th", "purpose_th": "ตรวจขอบเขตน้ำท่วมขังจริงจากดาวเทียม Near Real-Time" },
+    { "id": "thaiwater", "name_th": "ThaiWater / ศภช.-สสน.", "url": "https://www.thaiwater.net", "purpose_th": "ตรวจฝนสะสม 24 ชม., เรดาร์ฝน, และระดับน้ำอ่างฯ อัตโนมัติ" },
+    { "id": "tmd", "name_th": "กรมอุตุนิยมวิทยา (TMD)", "url": "https://www.tmd.go.th", "purpose_th": "ติดตามพยากรณ์อากาศและประกาศเตือนภัยฝนตกหนัก" },
+    { "id": "rid_water", "name_th": "กรมชลประทาน (RID Water / Z.62)", "url": "https://water.rid.go.th", "purpose_th": "ตรวจสถานการณ์อ่างฯ หนองปลาไหล–ดอกกราย–คลองใหญ่ และสถานี Z.62" },
+    { "id": "rid_swoc", "name_th": "Big Data SWOC กรมชลประทาน", "url": "https://bigdata-swoc.rid.go.th", "purpose_th": "แดชบอร์ดข้อมูลน้ำอัจฉริยะรายลุ่มน้ำ" },
+    { "id": "doh_hdms", "name_th": "กรมทางหลวง HDMS", "url": "https://hdms.doh.go.th", "purpose_th": "ตรวจจุดน้ำท่วมสายทางหลวงแผ่นดิน (ทล.3138 / ทล.3574)" }
+  ],
+  "gis_operational_layers": [
+    {
+      "layer_id": "ics_command_posts",
+      "label_th": "ศูนย์บัญชาการ กอปภ.อบต.ตาสิทธิ์ และจุดสำรอง",
+      "default_visible": true,
+      "features": [
+        {
+          "id": "cmd_primary_sao_tasit",
+          "name_th": "ศูนย์หลัก: สำนักงาน อบต.ตาสิทธิ์ (กอปภ.อบต.ตาสิทธิ์)",
+          "role": "PRIMARY_COMMAND_POST",
+          "lat": 13.05461,
+          "lon": 101.21804,
+          "dem_elevation_m_msl": 77.0,
+          "relocate_warning_msl": 75.5,
+          "phone": "038-010-812",
+          "is_verified_location": true
+        },
+        {
+          "id": "cmd_backup_khao_rakhang_zone",
+          "name_th": "โซนศูนย์สำรองแนะนำ: พื้นที่สูง ม.2 (>85 ม.รทก.)",
+          "role": "BACKUP_COMMAND_ZONE",
+          "lat": 13.031311,
+          "lon": 101.232957,
+          "dem_elevation_m_msl": 85.0,
+          "requires_field_verification_by_sao": true
+        }
+      ]
+    },
+    {
+      "layer_id": "ics_shelter_candidates",
+      "label_th": "พื้นที่สูงรอรับรองเป็นศูนย์พักพิงชั่วคราว (DEM 82–111 ม.)",
+      "default_visible": true,
+      "verification_checklist_5": [
+        "1. เส้นทางเข้า–ออกด้วยรถบรรทุก/รถกู้ชีพไม่ถูกน้ำตัดขาด",
+        "2. ความจุอาคารและพื้นที่พักนอนแยกโซนผู้สูงอายุ/ผู้ป่วย",
+        "3. น้ำประปา/น้ำดื่มสะอาดและห้องสุขาเพียงพอ",
+        "4. มีระบบไฟฟ้าสำรองและจุดตัดไฟปลอดภัย",
+        "5. พื้นที่โดยรอบปลอดความเสี่ยงดินสไลด์/ต้นไม้ใหญ่โค่นล้ม"
+      ],
+      "features": [
+        {
+          "id": "shelter_cand_phu_rakhang",
+          "name_th": "วัดภูระฆัง / สำนักสงฆ์ภูระฆัง (บ้านใต้สุน ม.2)",
+          "moo": 2,
+          "lat": 13.075572,
+          "lon": 101.219612,
+          "dem_elevation_m_msl": 111.0,
+          "suitability_tier": "PRIMARY_HIGH_GROUND",
+          "verified_by_sao": false,
+          "requires_field_verification_by_sao": true,
+          "default_capacity_people": null
+        },
+        {
+          "id": "shelter_cand_khao_rakhang",
+          "name_th": "พื้นที่เนินสูงบ้านเขาระฆัง (ม.2)",
+          "moo": 2,
+          "lat": 13.031311,
+          "lon": 101.232957,
+          "dem_elevation_m_msl": 85.0,
+          "suitability_tier": "SECONDARY_HIGH_GROUND",
+          "verified_by_sao": false,
+          "requires_field_verification_by_sao": true,
+          "default_capacity_people": null
+        },
+        {
+          "id": "shelter_cand_rphst_nong_khang_khao",
+          "name_th": "รพ.สต.บ้านหนองค้างคาว (ม.3)",
+          "moo": 3,
+          "lat": 13.05501,
+          "lon": 101.20301,
+          "dem_elevation_m_msl": 82.0,
+          "suitability_tier": "TRIAGE_AND_STAGING_ONLY",
+          "verified_by_sao": false,
+          "requires_field_verification_by_sao": true,
+          "default_capacity_people": null
+        }
+      ]
+    },
+    {
+      "layer_id": "ics_road_crossings",
+      "label_th": "จุดตัดถนนเสี่ยงท่วม & สถานะเปิด/ปิดจราจร",
+      "default_visible": true,
+      "allowed_statuses": ["OPEN", "CAUTION_SMALL_CARS", "DETOUR_CLOSED"],
+      "features": [
+        {
+          "id": "road_hwy3138_sao",
+          "name_th": "ทล.3138 หน้าสำนักงาน อบต.ตาสิทธิ์ – ตลาดตาสิทธิ์",
+          "moo": "ม.2",
+          "lat": 13.05461,
+          "lon": 101.21804,
+          "dem_elevation_m_msl": 77.0,
+          "linked_canal_id": "khlong_raweng_kram",
+          "critical_rain_silted_mm": 68.4,
+          "critical_rain_clean_mm": 91.0,
+          "road_agency": "แขวงทางหลวงระยอง (1586 / 038-611-590)",
+          "default_status": "OPEN"
+        },
+        {
+          "id": "road_m1_khlong_kram",
+          "name_th": "ซอยคลองกรำ 8 – วัดคลองกรำ – ย่านจัดสรร ม.1",
+          "moo": "ม.1",
+          "lat": 13.02339,
+          "lon": 101.20901,
+          "dem_elevation_m_msl": 64.0,
+          "linked_canal_id": "west_main_channel",
+          "critical_rain_silted_mm": 59.6,
+          "critical_rain_clean_mm": 78.7,
+          "road_agency": "อบต.ตาสิทธิ์ (038-010-812)",
+          "default_status": "OPEN"
+        },
+        {
+          "id": "road_hwy3574_khao_noi",
+          "name_th": "ทล.3574 บ้านเขาน้อย – คลองระเวิง ม.2",
+          "moo": "ม.2",
+          "lat": 13.02825,
+          "lon": 101.23338,
+          "dem_elevation_m_msl": null,
+          "linked_canal_id": "khlong_raweng_kram",
+          "critical_rain_silted_mm": 68.4,
+          "critical_rain_clean_mm": 91.0,
+          "road_agency": "แขวงทางหลวงระยอง (1586 / 038-611-590)",
+          "default_status": "OPEN"
+        },
+        {
+          "id": "road_ry7086_m3",
+          "name_th": "รย.7086 – ทล.3574 ม.3 บ้านหนองค้างคาว (รอยต่อ ทต.จอมพลเจ้าพระยา)",
+          "moo": "ม.3",
+          "lat": 13.05501,
+          "lon": 101.20301,
+          "dem_elevation_m_msl": 82.0,
+          "linked_canal_id": "west_main_channel",
+          "critical_rain_silted_mm": 59.6,
+          "critical_rain_clean_mm": 78.7,
+          "road_agency": "กรมทางหลวงชนบท (1146) / ทล. (1586)",
+          "default_status": "OPEN"
+        },
+        {
+          "id": "road_m4_noen_samran",
+          "name_th": "ถนนชุมชนตลาดเนินสำราญ – คลองปลวกแดง ม.4",
+          "moo": "ม.4",
+          "lat": 13.013669,
+          "lon": 101.279385,
+          "dem_elevation_m_msl": 71.0,
+          "linked_canal_id": "khlong_pluak_daeng",
+          "critical_rain_silted_mm": 81.4,
+          "critical_rain_clean_mm": 108.7,
+          "road_agency": "อบต.ตาสิทธิ์ (038-010-812)",
+          "default_status": "OPEN"
+        }
+      ]
+    },
+    {
+      "layer_id": "ics_pump_sandbag_deployments",
+      "label_th": "จุดวางกำลังเครื่องสูบน้ำ & กระสอบทราย (ค่าตั้งต้นปรับได้)",
+      "default_visible": false,
+      "seed_zones": [
+        {
+          "zone_id": "zone_m1_khlong_kram",
+          "name_th": "โซน ม.1 บ้านคลองกรำ",
+          "lat": 13.02339,
+          "lon": 101.20901,
+          "model_default_pump_cms": 0.0,
+          "is_configurable_placeholder": true,
+          "note_th": "แบบจำลองตั้งต้น = 0 m³/s; ต้องระดมเครื่องสูบเคลื่อนที่เข้าเสริม"
+        },
+        {
+          "zone_id": "zone_m2_khao_rakhang_sao",
+          "name_th": "โซน ม.2 บ้านเขาระฆัง – อบต.ตาสิทธิ์ – ทล.3138",
+          "lat": 13.05461,
+          "lon": 101.21804,
+          "model_default_pump_cms": 0.5,
+          "is_configurable_placeholder": true,
+          "note_th": "ค่าตั้งต้นแบบจำลอง 0.5 m³/s (ปรับแก้ตามจำนวนเครื่องสูบจริงหน้างาน)"
+        },
+        {
+          "zone_id": "zone_m3_nong_khang_khao",
+          "name_th": "โซน ม.3 บ้านหนองค้างคาว (รย.7086 / EEC)",
+          "lat": 13.05501,
+          "lon": 101.20301,
+          "model_default_pump_cms": 0.8,
+          "is_configurable_placeholder": true,
+          "note_th": "ค่าตั้งต้นแบบจำลอง 0.8 m³/s (ปรับแก้ตามจำนวนเครื่องสูบจริงหน้างาน)"
+        },
+        {
+          "zone_id": "zone_m4_noen_samran",
+          "name_th": "โซน ม.4 บ้านเนินสำราญ",
+          "lat": 13.013669,
+          "lon": 101.279385,
+          "model_default_pump_cms": 0.0,
+          "is_configurable_placeholder": true,
+          "note_th": "แบบจำลองตั้งต้น = 0 m³/s; ต้องระดมเครื่องสูบเคลื่อนที่เข้าเสริม"
+        }
+      ]
+    }
+  ],
+  "report_templates": {
+    "sitrep_template_th": "รายงานสถานการณ์อุทกภัย (SitRep) — กอปภ.อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง\nวัน/เวลา: {{timestamp}}\nระดับบัญชาการเหตุการณ์: {{ics_level_label}} ({{ddpm_statutory_level}})\nสัญญาณหลักที่ยกระดับ (Worst-Signal): {{primary_trigger_reason}}\n1) ปริมาณฝน 24 ชม.: {{rain_24h_mm}} มม. | อ่างฯ/น้ำปลายทาง: {{reservoir_status_label}} | ระดับน้ำอ้างอิง DEM: {{flood_msl}} ม.รทก.\n2) คลองที่เกินความจุ (L_R >= 1.0): {{overflow_canals_summary}}\n3) สถานะเส้นทางจราจร: {{road_statuses_summary}}\n4) ทรัพยากรปฏิบัติงานและศูนย์พักพิง: {{resources_and_shelters_summary}}\n5) ข้อเสนอ/การประสานงานสนับสนุน: {{support_request}}\nผู้รายงาน: กอปภ.อบต.ตาสิทธิ์ (โทร. 038-010-812)",
+    "cbs_request_template_th": "แบบคำขอส่งข้อความแจ้งเตือนภัยฉุกเฉิน Cell Broadcast Service (CBS)\nถึง: กรมป้องกันและบรรเทาสาธารณภัย (1784) / สำนักงาน ปภ.จ.ระยอง (038-694-129)\nพื้นที่เป้าหมาย: ต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง (รหัส DOPA 210602 ครอบคลุม ม.1–ม.4 นอกเขต ทต.จอมพลเจ้าพระยา)\nระดับความรุนแรง: {{ics_level_label}} | เกณฑ์ฝน/น้ำ: {{primary_trigger_reason}}\nร่างข้อความแจ้งเตือนประชาชน (TH-ALERT): \"[กอปภ.อบต.ตาสิทธิ์] เตือนภัยน้ำท่วมระดับวิกฤต พื้นที่ลุ่มต่ำ ม.1-ม.4 ต.ตาสิทธิ์ โปรดยกของขึ้นที่สูง หลีกเลี่ยงเส้นทางน้ำท่วม {{closed_roads_short}} อพยพกลุ่มเปราะบางไปยังจุดปลอดภัยที่ อบต. ประกาศ โทร 038-010-812 หรือ 1784\"\nผู้รับรองคำขอ: ผู้อำนวยการท้องถิ่น (นายก อบต.ตาสิทธิ์)",
+    "citizen_announcement_template_th": "ประกาศแจ้งเตือนภัยน้ำท่วม — องค์การบริหารส่วนตำบลตาสิทธิ์ (โทร. 038-010-812)\nเวลา: {{timestamp}} | สถานะ: {{ics_level_label}}\nขอให้ประชาชนในพื้นที่ {{affected_villages_th}} เตรียมความพร้อมรับมือสถานการณ์น้ำ:\n- เส้นทางที่ควรหลีกเลี่ยง/ระมัดระวัง: {{road_statuses_summary}}\n- จุดอพยพ/พื้นที่ปลอดภัย: {{verified_shelters_or_notice}}\n- กรณีเจ็บป่วยฉุกเฉินโทร 1669 | ไฟฟ้าดับ/ไฟรั่วโทร 1129 | แจ้งภัย 24 ชม. โทร 1784 หรือ อบต.ตาสิทธิ์ 038-010-812"
+  },
+  "citizen_view_spec": {
+    "villages": [
+      { "id": "moo1_khlong_kram", "moo": 1, "name_th": "ม.1 บ้านคลองกรำ", "dem_ref_msl": 64.0, "main_roads": ["ซอยคลองกรำ 8", "ทางเชื่อม ทล.3138"] },
+      { "id": "moo2_khao_rakhang", "moo": 2, "name_th": "ม.2 บ้านเขาระฆัง", "dem_ref_msl": 85.0, "main_roads": ["ทล.3138 หน้า อบต.ตาสิทธิ์", "ทล.3574 บ้านเขาน้อย"] },
+      { "id": "moo3_nong_khang_khao", "moo": 3, "name_th": "ม.3 บ้านหนองค้างคาว", "dem_ref_msl": 82.0, "main_roads": ["รย.7086", "ทล.3574"] },
+      { "id": "moo4_noen_samran", "moo": 4, "name_th": "ม.4 บ้านเนินสำราญ", "dem_ref_msl": 71.0, "main_roads": ["ถนนชุมชนตลาดเนินสำราญ", "ทางเชื่อม ทล.3138"] }
+    ],
+    "emergency_quick_dials": [
+      { "label_th": "อบต.ตาสิทธิ์", "tel": "038010812", "display": "038-010-812" },
+      { "label_th": "ปภ. แจ้งภัย 24 ชม.", "tel": "1784", "display": "1784" },
+      { "label_th": "กู้ชีพฉุกเฉิน สพฉ.", "tel": "1669", "display": "1669" },
+      { "label_th": "กรมทางหลวง", "tel": "1586", "display": "1586" },
+      { "label_th": "การไฟฟ้า PEA", "tel": "1129", "display": "1129" }
+    ],
+    "unverified_shelter_fallback_message_th": "อยู่ระหว่างรอ กอปภ.อบต.ตาสิทธิ์ ตรวจรับรองและประกาศศูนย์พักพิงชั่วคราวอย่างเป็นทางการ — พื้นที่สูงตามภูมิประเทศอยู่ในเขตเนินสูง ม.2 (>85 ม.รทก.) กรุณาติดต่อ อบต.ตาสิทธิ์ 038-010-812 ก่อนเคลื่อนย้าย (ห้ามพักพิงในจุดลุ่มต่ำ ม.1/ม.4)"
+  }
+}

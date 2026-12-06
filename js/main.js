@@ -9,6 +9,12 @@ import { computeAhpFloodRisk } from './models/ahpRisk.js';
 import { assessInundationByMsl } from './models/inundationMsl.js';
 import { evaluateDrainageBalance, evaluateAllFiveRainfallTiers } from './models/drainageModel.js';
 import { evaluateCanalCapacities } from './models/canalCapacityModel.js';
+import {
+  evaluateWorstSignalEscalation,
+  loadIcsOpsState,
+  saveIcsOpsState,
+  resetIcsOpsState
+} from './models/icsEscalation.js';
 import { TasitGisMap } from './ui/gisMap.js';
 import {
   renderSimulationOutputs,
@@ -17,6 +23,12 @@ import {
   renderMslAssessmentPanel,
   renderRiverAndDrainagePanel
 } from './ui/simulationPanel.js';
+import {
+  renderAepBadgeHint,
+  renderIcsEscalationStrip,
+  renderIcsCommandPanel
+} from './ui/icsCommandPanel.js';
+import { renderCitizenEmergencyView } from './ui/citizenEmergencyView.js';
 import { FloodActionCenter } from './ui/actionCenter.js';
 
 async function loadJson(path) {
@@ -61,14 +73,16 @@ function evaluateScenario(
 async function initApp() {
   const statusBannerEl = document.getElementById('data-status-banner');
   try {
-    const [tasitParams, checklists, demData, boundaryGeoJson, waterwaysGeoJson, drainageData, canalModelData] = await Promise.all([
+    const [tasitParams, checklists, demData, boundaryGeoJson, waterwaysGeoJson, drainageData, canalModelData, matrixData, specData] = await Promise.all([
       loadJson('./data/tasit_parameters.json'),
       loadJson('./data/action_checklists.json'),
       loadJson('./data/tasit_dem_elevation.json'),
       loadJson('./data/tasit_boundary.geojson'),
       loadJson('./data/tasit_waterways.geojson'),
       loadJson('./data/drainage_rainfall_tiers.json'),
-      loadJson('./data/canal_capacity_model.json')
+      loadJson('./data/canal_capacity_model.json'),
+      loadJson('./data/incident_action_matrix.json'),
+      loadJson('./data/ics_system_spec.json')
     ]);
 
     const grid = buildSpatialGrid(tasitParams, demData, boundaryGeoJson, waterwaysGeoJson);
@@ -149,7 +163,15 @@ async function initApp() {
 
     const mslPanelEl = document.getElementById('msl-assessment-panel');
     const riverDrainagePanelEl = document.getElementById('river-drainage-panel');
+    const icsStripEl = document.getElementById('ics-escalation-strip');
+    const icsCommandPanelEl = document.getElementById('ics-command-panel');
+    const citizenPanelEl = document.getElementById('citizen-emergency-panel');
+    const aepHintEl = document.getElementById('aep-hint-line');
     let lastSimState = null;
+    let lastMslAssessment = null;
+    let opsState = loadIcsOpsState(specData);
+    let activeReportType = 'sitrep';
+    let selectedCitizenMoo = 1;
 
     function applyScenarioTemplate(scenarioId) {
       const sc = tasitParams.scenarios_6_1.find((s) => s.id === scenarioId);
@@ -168,12 +190,81 @@ async function initApp() {
       if (scenarioDescEl) scenarioDescEl.textContent = sc.description;
     }
 
+    function computeAndRenderIcs(shouldUpdateMap = false) {
+      if (!lastSimState) return;
+      const floodLevelMsl = Number(inputs.floodMsl.value);
+      const escalation = evaluateWorstSignalEscalation({
+        rain24hMm: lastSimState.rainfall.rain24hMm,
+        canalCapacities: lastSimState.canalCapacities,
+        reservoirStatusLevel: opsState.reservoir_status_level,
+        waterLevelMsl: floodLevelMsl
+      });
+      const icsState = { escalation, opsState, specData };
+
+      if (shouldUpdateMap) {
+        gisMap.setData(grid, lastSimState, lastMslAssessment, icsState);
+      }
+
+      renderAepBadgeHint(aepHintEl, Number(inputs.returnPeriod.value));
+      renderIcsEscalationStrip(icsStripEl, {
+        escalation,
+        opsState,
+        specData,
+        returnPeriodYears: Number(inputs.returnPeriod.value),
+        onReservoirChange: (newLvl) => {
+          opsState = { ...opsState, reservoir_status_level: newLvl };
+          saveIcsOpsState(opsState);
+          computeAndRenderIcs(true);
+        }
+      });
+      renderIcsCommandPanel(icsCommandPanelEl, {
+        escalation,
+        opsState,
+        specData,
+        matrixData,
+        simState: lastSimState,
+        rain24hMm: lastSimState.rainfall.rain24hMm,
+        waterLevelMsl: floodLevelMsl,
+        activeReportType,
+        onOpsStateChange: (nextOps) => {
+          opsState = nextOps;
+          saveIcsOpsState(opsState);
+          computeAndRenderIcs(true);
+        },
+        onResetOpsState: () => {
+          opsState = resetIcsOpsState(specData);
+          actionCenter.clearChecked();
+          computeAndRenderIcs(true);
+        },
+        onFocusLocation: (lat, lon, zoom, label) => {
+          gisMap.focusCoordinates(lat, lon, zoom, label);
+        },
+        onSwitchReportType: (repType) => {
+          activeReportType = repType;
+          computeAndRenderIcs(false);
+        }
+      });
+      renderCitizenEmergencyView(citizenPanelEl, {
+        escalation,
+        specData,
+        opsState,
+        simState: lastSimState,
+        mslAssessment: lastMslAssessment,
+        selectedMoo: selectedCitizenMoo,
+        onSelectMoo: (moo) => {
+          selectedCitizenMoo = moo;
+          computeAndRenderIcs(false);
+        }
+      });
+      actionCenter.render(lastSimState.rainfall.ews, escalation);
+    }
+
     function updateMslOnly() {
       const floodLevelMsl = Number(inputs.floodMsl.value);
       valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
-      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
-      gisMap.setData(grid, lastSimState, mslAssessment);
-      renderMslAssessmentPanel(mslPanelEl, mslAssessment, demData);
+      lastMslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
+      renderMslAssessmentPanel(mslPanelEl, lastMslAssessment, demData);
+      computeAndRenderIcs(true);
     }
 
     function runSimulation() {
@@ -207,12 +298,11 @@ async function initApp() {
       lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, canalModelData, canalCondition, waterwaysGeoJson, true);
       const floodLevelMsl = Number(inputs.floodMsl.value);
       valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
-      const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
+      lastMslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
       const allFiveTiers = evaluateAllFiveRainfallTiers(drainageData, simParams);
 
-      gisMap.setData(grid, lastSimState, mslAssessment);
       renderSimulationOutputs(outputEls, lastSimState, baselineState, tasitParams);
-      renderMslAssessmentPanel(mslPanelEl, mslAssessment, demData);
+      renderMslAssessmentPanel(mslPanelEl, lastMslAssessment, demData);
       renderRiverAndDrainagePanel(
         riverDrainagePanelEl,
         drainageData,
@@ -221,7 +311,7 @@ async function initApp() {
         canalModelData,
         lastSimState.canalCapacities
       );
-      actionCenter.render(lastSimState.rainfall.ews);
+      computeAndRenderIcs(true);
     }
 
     inputs.scenarioMode.addEventListener('change', () => {
@@ -293,8 +383,6 @@ async function initApp() {
           if (overflowCb) overflowCb.checked = true;
           const osmCb = document.querySelector('input[data-layer="osm_waterways"]');
           if (osmCb && canalObj.osm_way_ids?.length > 0) osmCb.checked = true;
-          const flowCb = document.querySelector('input[data-layer="canal_flow"]');
-          if (flowCb && (!canalObj.osm_way_ids || canalObj.osm_way_ids.length === 0)) flowCb.checked = true;
           return;
         }
 
@@ -306,8 +394,6 @@ async function initApp() {
         gisMap.focusWaterCatalogItem(item);
         const osmCb = document.querySelector('input[data-layer="osm_waterways"]');
         if (osmCb && item.has_osm_geometry) osmCb.checked = true;
-        const flowCb = document.querySelector('input[data-layer="canal_flow"]');
-        if (flowCb && !item.has_osm_geometry) flowCb.checked = true;
       });
     }
 
@@ -327,23 +413,39 @@ async function initApp() {
       });
     }
 
+    function switchRightTab(tabId) {
+      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === tabId));
+      document.getElementById('tab-river-drainage').style.display = tabId === 'river-drainage' ? 'block' : 'none';
+      document.getElementById('tab-ics-command').style.display = tabId === 'ics-command' ? 'block' : 'none';
+      document.getElementById('tab-msl-inundation').style.display = tabId === 'msl-inundation' ? 'block' : 'none';
+      document.getElementById('tab-risk-action').style.display = tabId === 'risk-action' ? 'block' : 'none';
+      document.getElementById('tab-governance').style.display = tabId === 'governance' ? 'block' : 'none';
+    }
+
+    let lastOfficialTab = 'river-drainage';
     document.querySelectorAll('[data-role]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const role = btn.getAttribute('data-role');
         document.querySelectorAll('[data-role]').forEach((b) => b.classList.toggle('active', b === btn));
-        document.body.classList.toggle('citizen-mode', role === 'citizen');
+        const isCitizen = role === 'citizen';
+        document.body.classList.toggle('citizen-mode', isCitizen);
         actionCenter.setRole(role);
+        if (isCitizen) {
+          switchRightTab('risk-action');
+        } else {
+          switchRightTab(lastOfficialTab);
+        }
+        setTimeout(() => {
+          if (gisMap.map) gisMap.map.invalidateSize({ animate: false });
+        }, 60);
       });
     });
 
     document.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tabId = btn.getAttribute('data-tab');
-        document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-        document.getElementById('tab-river-drainage').style.display = tabId === 'river-drainage' ? 'block' : 'none';
-        document.getElementById('tab-msl-inundation').style.display = tabId === 'msl-inundation' ? 'block' : 'none';
-        document.getElementById('tab-risk-action').style.display = tabId === 'risk-action' ? 'block' : 'none';
-        document.getElementById('tab-governance').style.display = tabId === 'governance' ? 'block' : 'none';
+        lastOfficialTab = tabId;
+        switchRightTab(tabId);
       });
     });
 

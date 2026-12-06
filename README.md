@@ -42,10 +42,12 @@
   - **Manning's Equation (หน้าตัดสี่เหลี่ยมคางหมู/ท่ออุดตัน):** Chow, V. T. (1959) *Open-Channel Hydraulics*
   - **สถิติฝนระยอง & สมการ IDF:** WMO / กรมอุตุนิยมวิทยา (1991–2020: เฉลี่ย 1,406.7 มม./ปี), Araveeporn (2024) *Journal of KMUTNB*, และรูปสมการ IDF สถานี Z.4/Z.15 อ.ปลวกแดง (กรมชลประทาน — สัมประสิทธิ์เป็นค่าสาธิตภาคตะวันออก)
   - **5 สถานการณ์จำลอง (ข้อ 6.1) & Calibration:** กรอบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์ (`S1` Baseline, `S2` ฝนออกแบบ 2–100 ปี, `S3` น้ำปลายทางสูง Tailwater, `S4` ระบบขัดข้อง, `S5` มาตรการผสมผสาน SuDS/แก้มลิง/แก้คอขวด/เพิ่มสูบ) พร้อมเทียบ Delta กับสถานการณ์ฐาน, ช่วงความไม่แน่นอน (`CN ± 5`, `n ± 15%`), และเกณฑ์ Calibration (`NSE`, `R²`, `PBIAS`, `RMSE`) ตาม Moriasi et al. (2007)
-- **ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ (`js/ui/actionCenter.js`, `simulationPanel.js`):**
-  - เชื่อมโยงเกณฑ์เตือนภัย **ศภช./สสน.** (`60–89.9` เฝ้าระวัง / `90–150` แจ้งเตือน / `>150` มม./24 ชม. วิกฤต CBS — `https://www.thaiwater.net`)
-  - อ้างอิง **พ.ร.บ. ป้องกันและบรรเทาสาธารณภัย พ.ศ. 2550**, **แผน ปภ.แห่งชาติ พ.ศ. 2564–2570**, **กรมทางหลวง HDMS (`https://hdms.doh.go.th`)**, **กรมชลประทาน (`https://www.rid.go.th`)**
-  - แสดงผลผลิต 6 รายการ แผนดำเนินงาน 6 เดือน (ด.1–ด.6) กรอบเร่งด่วน/กลาง/ยาว และความเสี่ยง 4 ด้าน (ข้อ 11)
+- **ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ & ระบบบัญชาการเหตุการณ์ ICS (Phase 5 — `js/models/icsEscalation.js`, `js/ui/icsCommandPanel.js`, `js/ui/citizenEmergencyView.js`):**
+  - **Worst-Signal Escalation Dashboard (4 สัญญาณพร้อมกัน):** ประเมินระดับเหตุการณ์ `0–3` (`ปกติ / เฝ้าระวัง / แจ้งเตือน-เปิด กอปภ. / วิกฤต-อพยพ`) ตาม **พ.ร.บ. ปภ. 2550** จาก (1) ฝน 24 ชม. (2) Load Ratio คลอง 8 สาย (3) สถานะอ่างฯ/น้ำหนุนปลายทางและสถานี `Z.62` (4) ระดับน้ำ ม.รทก. พร้อมระบุสัญญาณจุดชนวนหลัก, คำอธิบาย **AEP = 1/T**, ข้อควรระวัง 5 ประการ และลิงก์ตรวจเทียบข้อมูลสด 6 แหล่ง (`GISTDA Flood`, `ThaiWater`, `TMD`, `RID Water`, `Big Data SWOC`, `DOH HDMS`)
+  - **4 Operational ICS Layers (`gisMap.js`):** ศูนย์บัญชาการ กอปภ.อบต.ตาสิทธิ์ (`77 ม.รทก.` + แจ้งเตือนย้ายขึ้นชั้น 2/จุดสูงเมื่อน้ำ `>= 75.5 ม.`), จุดพื้นที่สูงรอรับรองเป็นศูนย์พักพิง (`82–111 ม.รทก.` ติดป้าย `รอตรวจรับรองหน้างาน` จนกว่าจะติ๊กเกณฑ์ 5 ข้อ), จุดตัดถนน 5 สาย (`OPEN / CAUTION_SMALL_CARS / DETOUR_CLOSED`), และจุดวางกำลังเครื่องสูบน้ำ–กระสอบทรายที่แก้ไขยอดจริงได้
+  - **แท็บ "บัญชาการ ICS" & รายงานอัตโนมัติ:** Checklist 6 บทบาท ICS และ 3 ระยะ (`localStorage` `tasit_ics_ops_state_v1`), SOP 5 จุดเสี่ยง, ตัวจัดการทรัพยากร/ศูนย์พักพิง + Export/Import JSON Snapshot, เครื่องมือสร้าง **SitRep**, **คำขอ CBS (1784)**, **ประกาศประชาชน ม.1–ม.4**, และทำเนียบสายด่วน 11 หน่วยงาน
+  - **โหมด "ประชาชน" (`citizenEmergencyView.js`):** ซ่อนค่าคำนวณทางเทคนิค แสดงการ์ด 4 คำถามเข้าใจง่าย (ความปลอดภัย ม.1–ม.4, ถนนควรเลี่ยง, จุดอพยพเฉพาะจุดที่รับรองแล้วหรือคำแนะนำจุดสูง ม.2, และปุ่มโทรออก `038-010-812`, `1784`, `1669`, `1586`, `1129`)
+  - เชื่อมโยงเกณฑ์เตือนภัย **ศภช./สสน.** (`60–89.9` เฝ้าระวัง / `90–150` แจ้งเตือน / `>150` มม./24 ชม. วิกฤต CBS — `https://www.thaiwater.net`), **พ.ร.บ. ป้องกันและบรรเทาสาธารณภัย พ.ศ. 2550**, **แผน ปภ.แห่งชาติ พ.ศ. 2564–2570**, **กรมทางหลวง HDMS (`https://hdms.doh.go.th`)**, **กรมชลประทาน (`https://www.rid.go.th`)**
 
 ---
 
@@ -74,11 +76,18 @@
 │   ├── tasit_waterways.geojson     # โครงข่ายแม่น้ำ ลำคลอง ฝาย บ่อหน่วงน้ำ และอ่างฯ จริง 79 features (OSM Overpass API)
 │   ├── drainage_rainfall_tiers.json # ห่วงโซ่แม่น้ำ, 4 โซนระบายน้ำ, เกณฑ์ฝน 5 ระดับ TMD/ศภช.
 │   ├── canal_capacity_model.json   # ความจุเต็มตลิ่ง 8 คลอง เกณฑ์ฝนวิกฤต และ 12 พื้นที่ล้นตลิ่ง
+│   ├── incident_action_matrix.json # ตารางสั่งการ ICS ระดับ 0–3, Checklist 6 บทบาท, จุดสูง และสายด่วน 11 หน่วยงาน
+│   ├── ics_system_spec.json        # สเปก Worst-Signal Escalation, 4 ICS GIS Layers และ Template รายงาน
 │   └── action_checklists.json      # เช็กลิสต์บริหารจัดการน้ำท่วม 3 ระยะ
 ├── js/
 │   ├── main.js
-│   ├── models/                     # hydrology.js, drainageModel.js, canalCapacityModel.js, overland2d.js, ahpRisk.js, inundationMsl.js
-│   └── ui/                         # gisMap.js, simulationPanel.js, actionCenter.js
+│   ├── models/                     # hydrology.js, drainageModel.js, canalCapacityModel.js, icsEscalation.js, overland2d.js, ahpRisk.js, inundationMsl.js
+│   └── ui/                         # gisMap.js, simulationPanel.js, actionCenter.js, icsCommandPanel.js, citizenEmergencyView.js
+├── emergency/                      # คู่มือ ICS และสเปกบัญชาการเหตุการณ์
+│   ├── 01_flood_ics_playbook_tasit.md
+│   ├── 02_incident_action_matrix.json
+│   ├── 03_ics_information_system_requirements.md
+│   └── 03_ics_system_spec.json
 └── research/                       # เอกสารงานวิจัยและกรอบแนวทางจาก Agent 1
     ├── 01_flood_management_framework.md
     ├── 02_mathematical_models_and_research.md

@@ -629,20 +629,21 @@ body {
 
 .panel-tabs {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-bottom: 10px;
   border-bottom: 1px solid #e2e8f0;
   padding-bottom: 8px;
 }
 
 .panel-tab {
-  flex: 1;
+  flex: 1 1 auto;
   border: 1px solid var(--border);
   background: #f8fafc;
   color: var(--muted);
-  padding: 6px 8px;
+  padding: 5px 6px;
   border-radius: 6px;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -881,6 +882,396 @@ body {
   padding: 2px 6px;
   font-size: 0.68rem;
   white-space: nowrap;
+}
+
+/* Phase 5: Worst-Signal ICS Escalation Strip, Command Tab & Citizen Emergency View */
+.ics-strip {
+  background: #f8fafc;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 5px 12px;
+  font-size: 0.75rem;
+}
+
+.ics-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.ics-strip-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.ics-level-pill {
+  color: #ffffff;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.ics-trigger-text {
+  color: #0f172a;
+  font-size: 0.74rem;
+}
+
+.ics-cp-alert {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #ef4444;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 0.71rem;
+}
+
+.ics-strip-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ics-res-label {
+  font-weight: 700;
+  font-size: 0.72rem;
+  color: #0c4a6e;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ics-res-label select {
+  padding: 2px 6px;
+  border: 1px solid #94a3b8;
+  border-radius: 5px;
+  font-size: 0.72rem;
+  max-width: 240px;
+}
+
+.ics-aep-pill {
+  background: #e0f2fe;
+  color: #0c4a6e;
+  border: 1px solid #7dd3fc;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 0.71rem;
+  font-weight: 700;
+}
+
+.ics-strip-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ics-signals-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ics-sig-chip {
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+}
+
+.ics-links-details summary {
+  cursor: pointer;
+  color: #0369a1;
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+.ics-links-popover {
+  margin-top: 5px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+
+.ics-live-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.ics-live-link {
+  display: inline-block;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ics-caution-grid {
+  font-size: 0.71rem;
+  color: #334155;
+}
+
+.ics-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.ics-progress-bar {
+  flex: 1;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ics-progress-fill {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.ics-role-block {
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 5px;
+  margin-top: 5px;
+}
+
+.ics-role-title {
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: #0c4a6e;
+  margin-bottom: 3px;
+}
+
+.ics-checked-time {
+  color: #166534;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.ics-road-btn-row {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.ics-road-btn {
+  flex: 1;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  border-radius: 5px;
+  padding: 3px 5px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ics-num-in {
+  width: 48px;
+  padding: 2px 3px;
+  font-size: 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+}
+
+.ics-sel-in {
+  font-size: 0.68rem;
+  padding: 2px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+}
+
+.ics-check-mini {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 0.69rem;
+  margin-bottom: 2px;
+}
+
+.ics-verify-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.ics-add-shelter-box {
+  background: #f1f5f9;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  padding: 6px;
+  margin-top: 6px;
+}
+
+.ics-report-textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.72rem;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  resize: vertical;
+}
+
+.ics-dial-btn {
+  display: inline-block;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-weight: 700;
+  font-size: 0.7rem;
+  text-decoration: none;
+}
+
+.citizen-emergency-panel {
+  display: none;
+  padding: 10px 12px 2px;
+}
+
+body.citizen-mode .citizen-emergency-panel {
+  display: block;
+}
+
+body.citizen-mode .workspace {
+  grid-template-columns: minmax(620px, 1fr) 330px;
+}
+
+.citizen-banner {
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.citizen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.citizen-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.citizen-card h3 {
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+  color: #0c4a6e;
+}
+
+.citizen-moo-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.citizen-moo-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.citizen-moo-btn.active {
+  background: #e0f2fe;
+  outline: 2px solid #0284c7;
+}
+
+.citizen-status-box {
+  padding: 8px 10px;
+  border-radius: 7px;
+}
+
+.citizen-roads-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.citizen-road-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+}
+
+.citizen-shelter-warn {
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+  padding: 8px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+}
+
+.citizen-shelter-item {
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 0.76rem;
+  margin-bottom: 5px;
+}
+
+.citizen-dials-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.citizen-dial-card {
+  display: block;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  padding: 7px 8px;
+  text-decoration: none;
+  color: #0c4a6e;
+}
+
+.citizen-dial-num {
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.citizen-dial-lbl {
+  font-size: 0.72rem;
+  color: #334155;
 }
 
 @media (max-width: 1180px) {
