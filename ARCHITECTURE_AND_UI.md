@@ -21,8 +21,8 @@ webapp/
 │   ├── tasit_parameters.json       # พารามิเตอร์จริง+สาธิตจาก ../research/03_tasit_area_parameters.json
 │   ├── tasit_dem_elevation.json    # ความสูง DEM จริง 24x25 (Copernicus DEM GLO-90, 24–200 ม.รทก. / m MSL)
 │   ├── tasit_boundary.geojson      # แนวเขตจริง ต.ตาสิทธิ์ รหัส DOPA 210602 (GeoThai/boundaries & OpenGISData-Thailand 63.70 ตร.กม.)
-│   ├── tasit_waterways.geojson     # โครงข่ายแม่น้ำ ลำคลอง และอ่างฯ จริง 57 features (OpenStreetMap Overpass API)
-│   ├── drainage_rainfall_tiers.json # ห่วงโซ่แม่น้ำระยอง–คลองใหญ่, 4 โซนระบายน้ำ, เกณฑ์ฝน 5 ระดับ TMD/ศภช. จาก ../research/05_drainage_rainfall_tiers.json
+│   ├── tasit_waterways.geojson     # โครงข่ายแม่น้ำ ลำคลอง และอ่างฯ จริง 79 features (OpenStreetMap Overpass API + บริบท dwr.go.th / alro.go.th)
+│   ├── drainage_rainfall_tiers.json # ห่วงโซ่แม่น้ำระยอง–คลองใหญ่, สารบัญคลอง ต.ตาสิทธิ์ (11 รายการ), 4 โซนระบายน้ำ, เกณฑ์ฝน 5 ระดับ TMD/ศภช. จาก ../research/05_drainage_rainfall_tiers.json
 │   └── action_checklists.json      # กรอบปฏิบัติการ 3 ระยะและเกณฑ์ ศภช. จาก ../research/01_flood_management_framework.md
 └── js/
     ├── main.js                     # ตัวควบคุมหลัก (5 Scenarios, 5 Rainfall Tiers, Flood m MSL, Role Switcher)

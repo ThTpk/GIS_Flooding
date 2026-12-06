@@ -247,6 +247,19 @@ async function initApp() {
     document.getElementById('btn-zoom-out').addEventListener('click', () => gisMap.zoomBy(0.83));
     document.getElementById('btn-zoom-reset').addEventListener('click', () => gisMap.resetView());
 
+    if (riverDrainagePanelEl) {
+      riverDrainagePanelEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-focus-water]');
+        if (!btn) return;
+        const catalogId = btn.getAttribute('data-focus-water');
+        const item = (drainageData.tasit_water_catalog || []).find((c) => c.id === catalogId);
+        if (!item) return;
+        gisMap.focusWaterCatalogItem(item);
+        const osmCb = document.querySelector('input[data-layer="osm_waterways"]');
+        if (osmCb && item.has_osm_geometry) osmCb.checked = true;
+      });
+    }
+
     const workspaceEl = document.getElementById('workspace-main');
     const expandBtn = document.getElementById('btn-expand-map');
     if (expandBtn && workspaceEl) {

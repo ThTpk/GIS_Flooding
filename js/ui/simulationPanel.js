@@ -235,14 +235,37 @@ export function renderRiverAndDrainagePanel(containerEl, drainageData, drainageB
     `;
   }).join('');
 
+  const catalogHtml = (drainageData.tasit_water_catalog || []).map((item) => {
+    const badge = item.has_osm_geometry
+      ? `<span class="badge-verified">${item.status_label}</span>`
+      : `<span class="badge-demo">${item.status_label}</span>`;
+    return `
+      <div class="catalog-card">
+        <div class="catalog-card-top">
+          <strong>${item.name_th}</strong>
+          <button class="preset-btn focus-water-btn" data-focus-water="${item.id}" type="button">🔍 ดูบนแผนที่</button>
+        </div>
+        <div style="margin:2px 0;">${badge} <span class="muted" style="font-size:0.71rem;">(${item.type_th})</span></div>
+        <div class="muted" style="font-size:0.73rem;">${item.location_th}</div>
+        <div class="citation-line">อ้างอิง: ${item.sources}</div>
+      </div>
+    `;
+  }).join('');
+
   containerEl.innerHTML = `
+    <div class="gov-section">
+      <h3>สารบัญคลอง ลำน้ำ และแหล่งน้ำใน ต.ตาสิทธิ์ (${(drainageData.tasit_water_catalog || []).length} รายการ)</h3>
+      <div class="citation-line" style="margin-bottom:6px;">รวบรวมจากประกาศราชการ (<a href="https://www.dwr.go.th" target="_blank" rel="noopener noreferrer">dwr.go.th</a>, <a href="https://www.alro.go.th" target="_blank" rel="noopener noreferrer">alro.go.th</a>, <a href="https://www.ocs.go.th" target="_blank" rel="noopener noreferrer">ocs.go.th</a>, <a href="https://www.opsmoac.go.th" target="_blank" rel="noopener noreferrer">opsmoac.go.th</a>, <a href="https://www.cdd.go.th" target="_blank" rel="noopener noreferrer">cdd.go.th</a>, rayong-pao.go.th, lddservice.org, <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">rid.go.th</a>) และ OSM 79 features</div>
+      <div class="catalog-list">${catalogHtml}</div>
+    </div>
+
     <div class="gov-section">
       <h3>1. ห่วงโซ่โครงข่ายแม่น้ำและทางระบายน้ำจริง</h3>
       <div class="muted" style="font-size:0.75rem;margin-bottom:6px;">
         <strong>${chain.main_basin_th}</strong> — ${chain.sub_basin_th} (พื้นที่ <strong>${chain.sub_basin_area_sqkm.toLocaleString()} ตร.กม.</strong>, ความยาวแม่น้ำระยอง ~<strong>${chain.rayong_river_length_km} กม.</strong>)
       </div>
       <div class="chain-list">${chainHtml}</div>
-      <div class="citation-line">อ้างอิง: ${chain.source_note} | โครงข่ายสายน้ำ 57 เส้นบนแผนที่: OpenStreetMap Overpass API</div>
+      <div class="citation-line">อ้างอิง: ${chain.source_note} | โครงข่ายสายน้ำ 79 รายการบนแผนที่: OpenStreetMap Overpass API</div>
     </div>
 
     <div class="gov-section">
@@ -301,7 +324,10 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     'ฐานข้อมูลพิกัดสถานที่ราชการและชุมชนท้องถิ่น: yellowpages.co.th (อบต.ตาสิทธิ์), watthaifinder.com (วัดคลองกรำ ม.1), noplink.com (ม.2, ม.4), moph.go.th / healthserv.net (รพ.สต.หนองค้างคาว ม.3), Wikipedia (ทต.จอมพลเจ้าพระยา), และ rayongtouristpolice.com (สถิติประชากร ต.ตาสิทธิ์ ~10,116 คน).',
     'แนวเขตตำบลตาสิทธิ์ (รหัส DOPA 210602) และพื้นที่อ้างอิง 63.70 ตร.กม.: GeoThai/boundaries (subdistricts.geojson) & chingchai/OpenGISData-Thailand.',
     'ข้อมูลระดับสูงภูมิประเทศ (24–200 ม.รทก. / m MSL): Copernicus DEM GLO-90 via Open-Meteo Elevation API (https://api.open-meteo.com/v1/elevation).',
-    'โครงข่ายแม่น้ำ ลำคลอง และอ่างเก็บน้ำจริง (57 features): OpenStreetMap contributors via Overpass API (https://www.openstreetmap.org).',
+    'โครงข่ายแม่น้ำ ลำคลอง และอ่างเก็บน้ำจริง (79 features): OpenStreetMap contributors via Overpass API (https://www.openstreetmap.org).',
+    'กรมทรัพยากรน้ำ (DWR) & สำนักงานปลัดกระทรวงเกษตรและสหกรณ์ (สป.กษ.): ข้อมูลลำน้ำสาธารณะคลองระเวิงและคลองกรำ ต.ตาสิทธิ์ — <a href="https://www.dwr.go.th" target="_blank" rel="noopener noreferrer">https://www.dwr.go.th</a>, <a href="https://www.opsmoac.go.th" target="_blank" rel="noopener noreferrer">https://www.opsmoac.go.th</a>.',
+    'ส.ป.ก. & สำนักงานคณะกรรมการกฤษฎีกา (สคก.): กฎกระทรวงกำหนดเขตพื้นที่คุ้มครองสิ่งแวดล้อม อ.ปลวกแดง จ.ระยอง พ.ศ. 2565 (คลองระเวิง, คลองภูไทร, คลองหินลอย) — <a href="https://www.alro.go.th" target="_blank" rel="noopener noreferrer">https://www.alro.go.th</a>, <a href="https://www.ocs.go.th" target="_blank" rel="noopener noreferrer">https://www.ocs.go.th</a> (รวมอ้างอิง lawplayer.com).',
+    'กรมพัฒนาที่ดิน (lddservice.org), กรมการพัฒนาชุมชน (cdd.go.th), และ อบจ.ระยอง (rayong-pao.go.th): ข้อมูลคลองปลวกแดงและคลองหินลอย — <a href="https://www.cdd.go.th" target="_blank" rel="noopener noreferrer">https://www.cdd.go.th</a>.',
     'เกณฑ์ปริมาณน้ำฝนรายวัน 5 ระดับ (ฝนเล็กน้อย–หนักมาก): กรมอุตุนิยมวิทยา (TMD) — <a href="https://www.tmd.go.th" target="_blank" rel="noopener noreferrer">https://www.tmd.go.th</a>.',
     'แผนป้องกันและบรรเทาสาธารณภัยจังหวัดระยอง (ลุ่มน้ำสาขาคลองใหญ่–แม่น้ำระยอง 1,630 ตร.กม.): กรมป้องกันและบรรเทาสาธารณภัย — <a href="https://www.disaster.go.th" target="_blank" rel="noopener noreferrer">https://www.disaster.go.th</a>.',
     'ข้อมูลภูมิศาสตร์แม่น้ำระยอง (ห้วยท่าจาม → คลองใหญ่ → แม่น้ำระยอง ~70 กม. → อ่าวไทย): <a href="https://th.wikipedia.org/wiki/%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87" target="_blank" rel="noopener noreferrer">Wikipedia แม่น้ำระยอง</a> และข้อมูลอ่างฯ คลองใหญ่ (45.47 MCM, 218 ตร.กม.) จากกรมชลประทาน.',

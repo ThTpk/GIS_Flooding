@@ -23,9 +23,9 @@
   </header>
 
   <details id="data-status-banner" class="status-banner">
-    <summary><strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐานจริง OSM/Esri + แนวเขต DOPA 210602 (63.70 ตร.กม.) + ลำน้ำ OSM 57 เส้น + ความสูง Copernicus DEM (24–200 ม.รทก.) + เกณฑ์ฝน TMD/ศภช. <span class="badge-demo">คลิกดูรายละเอียดข้อจำกัดสาธิต</span></summary>
+    <summary><strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐานจริง OSM/Esri + แนวเขต DOPA 210602 (63.70 ตร.กม.) + ลำน้ำ/แหล่งน้ำ OSM 79 รายการ + ความสูง Copernicus DEM (24–200 ม.รทก.) + เกณฑ์ฝน TMD/ศภช. <span class="badge-demo">คลิกดูรายละเอียดข้อจำกัดสาธิต</span></summary>
     <div class="status-banner-body">
-      ข้อมูลอ้างอิงจริง: แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 57 เส้น (OpenStreetMap Overpass API), ห่วงโซ่แม่น้ำระยอง (~70 กม. / คลองใหญ่ 1,630 ตร.กม.), ความสูงจริง (Copernicus DEM GLO-90, 24–200 ม.รทก.), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959), เกณฑ์ฝน 5 ระดับ TMD/ศภช. | ส่วนหน้าตัดคลอง/ความจุรายโซนและสัมประสิทธิ์ IDF ทดลองเป็น <strong>ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK จริง</strong>
+      ข้อมูลอ้างอิงจริง: แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 79 รายการ (OpenStreetMap Overpass API), รายชื่อคลองจากประกาศราชการ (dwr.go.th, alro.go.th กฎกระทรวงฯ 2565, ocs.go.th, opsmoac.go.th, cdd.go.th, rayong-pao.go.th, rid.go.th), ห่วงโซ่แม่น้ำระยอง (~70 กม. / คลองใหญ่ 1,630 ตร.กม.), ความสูงจริง (Copernicus DEM GLO-90, 24–200 ม.รทก.), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959), เกณฑ์ฝน 5 ระดับ TMD/ศภช. | ส่วนหน้าตัดคลอง/ความจุรายโซน, สัมประสิทธิ์ IDF ทดลอง และคลองที่ยังไม่มีเส้นใน OSM (คลองภูไทร, คลองหินลอย) รอสำรวจ <strong>GNSS/RTK จริง</strong>
     </div>
   </details>
 
@@ -182,7 +182,7 @@
       <div class="map-toolbar">
         <div class="layer-toggles">
           <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
-          <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 57)</label>
+          <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 79)</label>
           <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
           <label><input type="checkbox" data-layer="inundation_msl" checked /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
           <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>

@@ -156,6 +156,8 @@ export class TasitGisMap {
     this.overlayGroups = {};
     this.boundaryBounds = null;
     this.rasterCache = null;
+    this.osmLayerById = new Map();
+    this.highlightGroup = null;
 
     this._initRasterLookup();
     this._initLeaflet();
@@ -342,6 +344,7 @@ export class TasitGisMap {
         this.overlayGroups[key].addTo(this.map);
       }
     }
+    this.highlightGroup = L.layerGroup().addTo(this.map);
 
     // วาดขอบเขตจริง ต.ตาสิทธิ์ (Polyline/GeoJSON) และ Fit View พอดีพื้นที่ อบต.ตาสิทธิ์
     if (this.boundaryGeoJson) {
@@ -389,6 +392,59 @@ export class TasitGisMap {
     } else {
       this.map.removeLayer(this.overlayGroups[layerId]);
     }
+  }
+
+  focusWaterCatalogItem(item) {
+    if (!this.map || !item) return;
+    const L = window.L;
+    if (this.highlightGroup) this.highlightGroup.clearLayers();
+
+    if (item.has_osm_geometry && !this.layers.osm_waterways) {
+      this.setLayerVisible('osm_waterways', true);
+    }
+
+    const matchedLayers = [];
+    for (const osmId of item.osm_ids || []) {
+      const layer = this.osmLayerById.get(osmId);
+      if (layer) matchedLayers.push(layer);
+    }
+
+    if (matchedLayers.length > 0) {
+      const grp = L.featureGroup(matchedLayers);
+      this.map.fitBounds(grp.getBounds(), { padding: [45, 45], maxZoom: 15 });
+      for (const l of matchedLayers) {
+        const gj = l.toGeoJSON();
+        L.geoJSON(gj, {
+          style: { color: '#facc15', weight: 6, opacity: 0.9, fillColor: '#facc15', fillOpacity: 0.35 }
+        }).addTo(this.highlightGroup);
+      }
+    } else if (item.focus_coords) {
+      this.map.setView(item.focus_coords, 13);
+      if (!item.has_osm_geometry) {
+        L.circleMarker(item.focus_coords, {
+          radius: 11,
+          color: '#d97706',
+          weight: 2.5,
+          dashArray: '4,3',
+          fillColor: '#fef3c7',
+          fillOpacity: 0.75
+        })
+          .bindTooltip(`${item.name_th} (รอสำรวจแนวเส้น GNSS/RTK)`, { permanent: true, direction: 'top' })
+          .addTo(this.highlightGroup);
+      }
+    }
+
+    const badge = item.has_osm_geometry
+      ? `<span class="badge-verified">${item.status_label}</span>`
+      : `<span class="badge-demo">${item.status_label}</span>`;
+    this.inspectorEl.innerHTML = `
+      <div class="inspector-title">${item.name_th} ${badge}</div>
+      <div class="inspector-meta">
+        <span>ประเภท: <strong>${item.type_th}</strong></span>
+        ${item.osm_ids?.length ? `<span>OSM IDs: <strong>${item.osm_ids.map((id) => `way/${id}`).join(', ')}</strong></span>` : ''}
+      </div>
+      <p class="inspector-note">${item.location_th} | <strong>แหล่งอ้างอิง:</strong> ${item.sources}</p>
+    `;
   }
 
   zoomBy(delta) {
@@ -526,7 +582,8 @@ export class TasitGisMap {
         .addTo(this.overlayGroups.boundary_tasit);
     }
 
-    // 1.5 Layer: โครงข่ายแม่น้ำ ลำคลอง และแหล่งน้ำจริงจาก OpenStreetMap (57 features)
+    // 1.5 Layer: โครงข่ายแม่น้ำ ลำคลอง และแหล่งน้ำจริงจาก OpenStreetMap (79 features)
+    this.osmLayerById.clear();
     if (this.waterwaysGeoJson?.features) {
       const catNames = {
         river: 'แม่น้ำ / คลองสายหลัก',
@@ -537,34 +594,87 @@ export class TasitGisMap {
         basin: 'บ่อหน่วงน้ำ / สระเก็บน้ำ',
         water: 'แหล่งน้ำผิวดิน'
       };
+      const labelWayIds = new Set([27838590, 528387717, 528386952, 528386949, 945544673, 1055271781, 1498997895]);
+      const shortLabels = {
+        27838590: 'คลองใหญ่',
+        528387717: 'คลองระเวิง (แนว OSM)',
+        528386952: 'คลองระเวิง–คลองกรำ (แนว OSM)',
+        528386949: 'ฝายกลาง ต.ตาสิทธิ์',
+        945544673: 'บ่อหน่วงน้ำ ม.3 (6 บ่อ)',
+        1055271781: 'คลองซากเจ้าเดี่ยว',
+        1498997895: 'คลองหนองกรับ'
+      };
+
       L.geoJSON(this.waterwaysGeoJson, {
         style: (feat) => {
           const cat = feat.properties?.category;
-          if (cat === 'river') return { color: '#1d4ed8', weight: 3.5, opacity: 0.9 };
-          if (cat === 'canal') return { color: '#0284c7', weight: 2.5, opacity: 0.85 };
+          const inPoly = feat.properties?.in_tasit_poly;
+          if (cat === 'river') return { color: '#1d4ed8', weight: inPoly ? 3.8 : 3.2, opacity: 0.92 };
+          if (cat === 'canal') return { color: '#0284c7', weight: 2.5, opacity: 0.86 };
           if (cat === 'stream') return { color: '#38bdf8', weight: 1.8, opacity: 0.8 };
-          if (cat === 'dam') return { color: '#d97706', weight: 4.0, opacity: 0.95 };
+          if (cat === 'dam') return { color: '#d97706', weight: 4.5, opacity: 0.95 };
           if (cat === 'reservoir') return { color: '#0369a1', weight: 1.6, fillColor: '#0284c7', fillOpacity: 0.34 };
+          if (cat === 'basin') return { color: '#0ea5e9', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.38 };
           return { color: '#0284c7', weight: 1.2, fillColor: '#38bdf8', fillOpacity: 0.28 };
         },
         onEachFeature: (feat, layer) => {
           const p = feat.properties || {};
-          const title = p.name && p.name.trim() ? p.name : `${catNames[p.category] || p.category} (OSM)`;
-          layer.bindTooltip(`${title} [OSM]`, { sticky: true });
+          if (p.osm_id) this.osmLayerById.set(p.osm_id, layer);
+
+          const hasOsmName = Boolean(p.name && p.name.trim());
+          const displayName = hasOsmName
+            ? p.name
+            : (p.context_label_th || `${catNames[p.category] || p.category} (ไม่ระบุชื่อใน OSM)`);
+
+          if (labelWayIds.has(p.osm_id)) {
+            layer.bindTooltip(shortLabels[p.osm_id] || displayName, {
+              permanent: true,
+              direction: 'center',
+              className: 'map-label-water'
+            });
+          } else {
+            layer.bindTooltip(`${displayName} [OSM]`, { sticky: true });
+          }
+
           layer.on('click', (e) => {
             L.DomEvent.stopPropagation(e);
+            const nameBadge = hasOsmName
+              ? '<span class="badge-verified">มีชื่อใน OSM</span>'
+              : '<span class="badge-demo">ไม่ระบุแท็กชื่อใน OSM</span>';
             this.inspectorEl.innerHTML = `
-              <div class="inspector-title">${title} <span class="badge-verified">ลำน้ำจริง OpenStreetMap</span></div>
+              <div class="inspector-title">${displayName} ${nameBadge}</div>
               <div class="inspector-meta">
                 <span>ประเภท: <strong>${catNames[p.category] || p.category}</strong></span>
                 <span>OSM ID: <strong>way/${p.osm_id}</strong></span>
-                <span>ในกรอบ ต.ตาสิทธิ์: <strong>${p.in_tasit_bbox ? 'ใช่' : 'พื้นที่ลุ่มน้ำเชื่อมต่อ'}</strong></span>
+                <span>ในแนวเขต ต.ตาสิทธิ์: <strong>${p.in_tasit_poly ? 'ใช่' : (p.in_tasit_bbox ? 'บริเวณใกล้เคียง' : 'ลุ่มน้ำต่อเนื่อง')}</strong></span>
               </div>
-              <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${p.source} (ดึงผ่าน Overpass API)</p>
+              <p class="inspector-note">${p.context_note_th ? `${p.context_note_th} | ` : ''}<strong>แหล่งอ้างอิง:</strong> ${p.source}</p>
             `;
           });
         }
       }).addTo(this.overlayGroups.osm_waterways);
+
+      // จุดอ้างอิงซอยคลองกรำ 8 (ม.1) จากข้อมูลสืบค้น คลองกรำ
+      L.circleMarker([13.02126, 101.19742], {
+        radius: 5.5,
+        color: '#ffffff',
+        weight: 1.5,
+        fillColor: '#0284c7',
+        fillOpacity: 0.95
+      })
+        .bindTooltip('แนวคลองกรำ (ซอยคลองกรำ 8 ม.1)', { sticky: true })
+        .on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          this.inspectorEl.innerHTML = `
+            <div class="inspector-title">จุดอ้างอิงซอยคลองกรำ 8 (คลองกรำ ม.1) <span class="badge-verified">พิกัดอ้างอิง ม.1</span></div>
+            <div class="inspector-meta">
+              <span>พิกัด: <strong>13.02126°N, 101.19742°E</strong></span>
+              <span>พื้นที่: <strong>ม.1 บ้านคลองกรำ ต.ตาสิทธิ์</strong></span>
+            </div>
+            <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> กรมทรัพยากรน้ำ (dwr.go.th) &amp; สป.กษ. (opsmoac.go.th)</p>
+          `;
+        })
+        .addTo(this.overlayGroups.osm_waterways);
     }
 
     // 2. Layer: ความสูงพื้นที่จากระดับน้ำทะเล (Smooth Interpolated Raster + Contour Lines ทุก 10 ม.รทก.)

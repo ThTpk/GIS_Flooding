@@ -276,6 +276,133 @@
     "average_flood_depth_m": "h_flood = V_overflow / ponding_area_m2",
     "drain_time_hours": "T_drain_hr = V_overflow / (3600 * Q_drain_net_cms)"
   },
+  "tasit_water_catalog": [
+    {
+      "id": "khlong_rawing",
+      "name_th": "คลองระเวิง (Khlong Rawing)",
+      "type_th": "ลำน้ำสาธารณะสายหลัก ต.ตาสิทธิ์",
+      "location_th": "ม.2 เขาน้อย / สาย 3574–คลองระเวิง / ป่าคลองระเวิง–เขาสมเส็ด เชื่อมลงอ่างฯ หนองปลาไหล",
+      "has_osm_geometry": true,
+      "status_label": "มีเส้นทาง OSM จริง (ไม่ระบุแท็กชื่อใน OSM)",
+      "osm_ids": [528387717, 528386952],
+      "focus_coords": [13.040, 101.219],
+      "sources": "กรมทรัพยากรน้ำ (dwr.go.th), ส.ป.ก./กฎกระทรวงเขตคุ้มครองสิ่งแวดล้อม 2565 (alro.go.th), สคก. (ocs.go.th), lawplayer.com; เชื่อมโยงแนว OSM way/528387717, way/528386952"
+    },
+    {
+      "id": "khlong_kram",
+      "name_th": "คลองกรำ / คลองกร่ำ (Khlong Kram)",
+      "type_th": "ลำน้ำสำคัญพื้นที่ ม.1 บ้านคลองกรำ",
+      "location_th": "รับน้ำดิบประปา/สะพานบ้านคลองกรำ–เขาน้อย/ย่านจัดสรร ม.1 (ซอยคลองกรำ 8: 13.02126°N, 101.19742°E & วัดคลองกรำ: 13.02339°N, 101.20901°E)",
+      "has_osm_geometry": true,
+      "status_label": "มีเส้นทาง OSM จริง + จุดอ้างอิง ม.1",
+      "osm_ids": [528386952, 322442192],
+      "focus_coords": [13.02339, 101.20901],
+      "reference_points": [
+        { "label": "ซอยคลองกรำ 8", "lat": 13.02126, "lon": 101.19742 },
+        { "label": "วัดคลองกรำ ม.1", "lat": 13.02339, "lon": 101.20901 }
+      ],
+      "sources": "กรมทรัพยากรน้ำ (dwr.go.th), สป.กษ. (opsmoac.go.th), watthaifinder.com; เชื่อมโยงแนว OSM way/528386952, way/322442192"
+    },
+    {
+      "id": "khlong_phu_sai",
+      "name_th": "คลองภูไทร (Khlong Phu Sai)",
+      "type_th": "ลำน้ำในเขตคุ้มครองสิ่งแวดล้อม อ.ปลวกแดง–ต.ตาสิทธิ์",
+      "location_th": "แนวเขต ต.ตาสิทธิ์ / อ.ปลวกแดง ตามกฎกระทรวงเขตพื้นที่คุ้มครองสิ่งแวดล้อม พ.ศ. 2565",
+      "has_osm_geometry": false,
+      "status_label": "ยืนยันชื่อจากประกาศรัฐ รอสำรวจเส้น (GNSS/RTK)",
+      "osm_ids": [],
+      "focus_coords": [13.048, 101.245],
+      "sources": "กฎกระทรวงเขตพื้นที่คุ้มครองสิ่งแวดล้อม อ.ปลวกแดง พ.ศ. 2565 (alro.go.th) — ยังไม่มีแนวเส้นใน OpenStreetMap"
+    },
+    {
+      "id": "khlong_pluak_daeng",
+      "name_th": "คลองปลวกแดง",
+      "type_th": "ลำน้ำสายหลักระดับอำเภอรับน้ำจาก ต.ตาสิทธิ์",
+      "location_th": "รับน้ำจาก ต.ตาสิทธิ์และชุมชนปลวกแดง ไหลลงระบบคลองใหญ่–อ่างเก็บน้ำตอนล่าง",
+      "has_osm_geometry": true,
+      "status_label": "มีเส้นทาง OSM จริง",
+      "osm_ids": [506378282, 528386951],
+      "focus_coords": [12.985, 101.225],
+      "sources": "กรมพัฒนาที่ดิน (lddservice.org) & OpenStreetMap Overpass API (way/506378282)"
+    },
+    {
+      "id": "khlong_yai_river",
+      "name_th": "คลองใหญ่ (แม่น้ำระยองตอนบน)",
+      "type_th": "แม่น้ำสายหลักลุ่มน้ำสาขาคลองใหญ่ (1,630 ตร.กม.)",
+      "location_th": "อ.ปลวกแดง – อ.บ้านค่าย → แม่น้ำระยอง (~70 กม.) → อ่าวไทย",
+      "has_osm_geometry": true,
+      "status_label": "มีเส้นทาง OSM จริง",
+      "osm_ids": [27838590, 695513809],
+      "focus_coords": [12.920, 101.305],
+      "sources": "OpenStreetMap Overpass API (way/27838590, way/695513809), disaster.go.th, Wikipedia แม่น้ำระยอง"
+    },
+    {
+      "id": "khlong_sak_chao_diao",
+      "name_th": "คลองซากเจ้าเดี่ยว",
+      "type_th": "คลองและลำห้วยสาขาฝั่งตะวันตกเฉียงใต้",
+      "location_th": "ฝั่งตะวันตกเฉียงใต้เชื่อมต่อพื้นที่ อ.ปลวกแดง",
+      "has_osm_geometry": true,
+      "status_label": "มีเส้นทาง OSM จริง",
+      "osm_ids": [1055271781, 1055275821],
+      "focus_coords": [12.960, 101.185],
+      "sources": "OpenStreetMap Overpass API (way/1055271781, way/1055275821)"
+    },
+    {
+      "id": "khlong_nong_krap",
+      "name_th": "คลองหนองกรับ",
+      "type_th": "ลำน้ำสายหลักฝั่งตะวันออก",
+      "location_th": "ฝั่งตะวันออกเชื่อมต่อลุ่มน้ำคลองใหญ่",
+      "has_osm_geometry": true,
+      "status_label": "มีเส้นทาง OSM จริง",
+      "osm_ids": [1498997895],
+      "focus_coords": [13.005, 101.310],
+      "sources": "OpenStreetMap Overpass API (way/1498997895)"
+    },
+    {
+      "id": "khlong_hin_loi",
+      "name_th": "คลองหินลอย",
+      "type_th": "คลองในเขตคุ้มครองสิ่งแวดล้อม อ.ปลวกแดง",
+      "location_th": "พื้นที่ อ.ปลวกแดง ตามประกาศพื้นที่คุ้มครองสิ่งแวดล้อมและเอกสารท้องถิ่น",
+      "has_osm_geometry": false,
+      "status_label": "ยืนยันชื่อจากประกาศรัฐ รอสำรวจเส้น (GNSS/RTK)",
+      "osm_ids": [],
+      "focus_coords": [13.035, 101.255],
+      "sources": "ส.ป.ก./กฎกระทรวง 2565 (alro.go.th), กรมการพัฒนาชุมชน (cdd.go.th), อบจ.ระยอง (rayong-pao.go.th) — รอสำรวจแนวเส้นจริง"
+    },
+    {
+      "id": "nong_khang_khao_basins",
+      "name_th": "หนองค้างคาว / กลุ่มบ่อหน่วงน้ำ ม.3 (6 บ่อ)",
+      "type_th": "บ่อหน่วงน้ำ/สระน้ำชุมชน ม.3 บ้านหนองค้างคาว",
+      "location_th": "ม.3 บ้านหนองค้างคาว ใกล้แนว รย.7086 และเขต ทต.จอมพลเจ้าพระยา",
+      "has_osm_geometry": true,
+      "status_label": "มีขอบเขต OSM จริง (6 บ่อ)",
+      "osm_ids": [945544673, 945544674, 945544675, 945544676, 945545391, 945545392],
+      "focus_coords": [13.05501, 101.20301],
+      "sources": "OpenStreetMap Overpass API (way/945544673–945545392)"
+    },
+    {
+      "id": "tasit_weirs_and_ponds",
+      "name_th": "ฝาย/ทำนบน้ำ และแหล่งน้ำย่อย ต.ตาสิทธิ์",
+      "type_th": "ฝาย/ทำนบชะลอน้ำและสระน้ำสาธารณะในเขต ต.ตาสิทธิ์",
+      "location_th": "ฝายกลาง ต.ตาสิทธิ์ ม.2/ม.1, ทำนบและอ่างย่อยทางใต้, แหล่งน้ำย่อย",
+      "has_osm_geometry": true,
+      "status_label": "มีพิกัด OSM จริง (ฝาย 3 จุด + แหล่งน้ำย่อย)",
+      "osm_ids": [528386949, 528386951, 528386953, 1426980069, 1201591349, 1578222319],
+      "focus_coords": [13.025, 101.225],
+      "sources": "OpenStreetMap Overpass API (way/528386949, 528386951, 528386953, 1426980069, 1201591349, 1578222319)"
+    },
+    {
+      "id": "pluak_daeng_reservoirs",
+      "name_th": "อ่างเก็บน้ำหลัก 3 แห่ง (หนองปลาไหล / คลองใหญ่ / ดอกกราย)",
+      "type_th": "อ่างเก็บน้ำขนาดใหญ่–กลาง กรมชลประทาน",
+      "location_th": "ตอนล่างของลุ่มน้ำปลวกแดง–คลองใหญ่ (163.75 / 45.47 / 79.41 ล้าน ลบ.ม.)",
+      "has_osm_geometry": true,
+      "status_label": "มีขอบเขต OSM จริง + พิกัดกรมชลประทาน",
+      "osm_ids": [27940575, 128666867, 165568164],
+      "focus_coords": [12.949444, 101.262778],
+      "sources": "กรมชลประทาน (rid.go.th) & OpenStreetMap Overpass API (way/27940575, way/128666867, way/165568164)"
+    }
+  ],
   "references": [
     {
       "id": "tmd_rainfall_criteria",
@@ -312,6 +439,30 @@
       "title": "ระบบบริหารจัดการภัยพิบัติกรมทางหลวง (HDMS) และทางหลวงหมายเลข 3138 / 3574",
       "organization": "กรมทางหลวง",
       "url": "https://hdms.doh.go.th"
+    },
+    {
+      "id": "dwr_tasit_waterways",
+      "title": "ฐานข้อมูลลำน้ำสาธารณะและแหล่งน้ำ (คลองระเวิง, คลองกรำ)",
+      "organization": "กรมทรัพยากรน้ำ (DWR)",
+      "url": "https://www.dwr.go.th"
+    },
+    {
+      "id": "alro_ministerial_2565",
+      "title": "กฎกระทรวงกำหนดเขตพื้นที่คุ้มครองสิ่งแวดล้อม อ.ปลวกแดง จ.ระยอง พ.ศ. 2565 (คลองระเวิง, คลองภูไทร, คลองหินลอย)",
+      "organization": "สำนักงานการปฏิรูปที่ดินเพื่อเกษตรกรรม (ส.ป.ก.) & สคก. (ocs.go.th)",
+      "url": "https://www.alro.go.th"
+    },
+    {
+      "id": "opsmoac_rayong",
+      "title": "ข้อมูลทรัพยากรน้ำและจุดรับน้ำพื้นที่ ต.ตาสิทธิ์ (คลองกรำ)",
+      "organization": "สำนักงานปลัดกระทรวงเกษตรและสหกรณ์ (สป.กษ.)",
+      "url": "https://www.opsmoac.go.th"
+    },
+    {
+      "id": "cdd_rayong_pao",
+      "title": "ข้อมูลชุมชนและโครงการพัฒนาแหล่งน้ำ ต.ตาสิทธิ์ อ.ปลวกแดง (คลองหินลอย)",
+      "organization": "กรมการพัฒนาชุมชน (cdd.go.th) & อบจ.ระยอง (rayong-pao.go.th)",
+      "url": "https://www.cdd.go.th"
     }
   ]
 }
