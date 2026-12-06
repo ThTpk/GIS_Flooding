@@ -124,8 +124,273 @@ function buildContourPolylines(field, fineRows, fineCols, lats, lngs, threshold,
   return segs;
 }
 
+export function createSharedRasterCache(grid) {
+  const W = 540;
+  const H = 560;
+  const { min_lng, max_lng, min_lat, max_lat } = grid.bounds;
+  const yMercMin = latToMercY(min_lat);
+  const yMercMax = latToMercY(max_lat);
+
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = W;
+  maskCanvas.height = H;
+  const mctx = maskCanvas.getContext('2d');
+  mctx.clearRect(0, 0, W, H);
+
+  if (grid.boundaryRings && grid.boundaryRings.length > 0) {
+    mctx.fillStyle = '#000000';
+    mctx.beginPath();
+    for (const ring of grid.boundaryRings) {
+      ring.forEach(([lon, lat], i) => {
+        const px = ((lon - min_lng) / (max_lng - min_lng)) * (W - 1);
+        const py = ((yMercMax - latToMercY(lat)) / (yMercMax - yMercMin)) * (H - 1);
+        if (i === 0) mctx.moveTo(px, py);
+        else mctx.lineTo(px, py);
+      });
+      mctx.closePath();
+    }
+    mctx.fill();
+  } else {
+    mctx.fillStyle = '#000000';
+    mctx.fillRect(0, 0, W, H);
+  }
+
+  const maskPixels = mctx.getImageData(0, 0, W, H).data;
+  const activeIndices = [];
+  const cols = grid.cols;
+  const rows = grid.rows;
+  const dLng = (max_lng - min_lng) / cols;
+  const dLat = (max_lat - min_lat) / rows;
+
+  const total = W * H;
+  const c0Arr = new Uint8Array(total);
+  const c1Arr = new Uint8Array(total);
+  const r0Arr = new Uint8Array(total);
+  const r1Arr = new Uint8Array(total);
+  const txArr = new Float32Array(total);
+  const tyArr = new Float32Array(total);
+  const elevArr = new Float32Array(total);
+
+  for (let py = 0; py < H; py++) {
+    const yMerc = yMercMax - (py / (H - 1)) * (yMercMax - yMercMin);
+    const lat = mercYToLat(yMerc);
+    const rowF = Math.max(0, Math.min(rows - 1, (max_lat - lat) / dLat - 0.5));
+    const r0 = Math.floor(rowF);
+    const r1 = Math.min(rows - 1, r0 + 1);
+    const ty = rowF - r0;
+
+    for (let px = 0; px < W; px++) {
+      const pIdx = py * W + px;
+      if (maskPixels[pIdx * 4 + 3] < 64) continue;
+      activeIndices.push(pIdx);
+
+      const lng = min_lng + (px / (W - 1)) * (max_lng - min_lng);
+      const colF = Math.max(0, Math.min(cols - 1, (lng - min_lng) / dLng - 0.5));
+      const c0 = Math.floor(colF);
+      const c1 = Math.min(cols - 1, c0 + 1);
+      const tx = colF - c0;
+
+      c0Arr[pIdx] = c0;
+      c1Arr[pIdx] = c1;
+      r0Arr[pIdx] = r0;
+      r1Arr[pIdx] = r1;
+      txArr[pIdx] = tx;
+      tyArr[pIdx] = ty;
+
+      const v00 = grid.cells[r0 * cols + c0].elevationM;
+      const v10 = grid.cells[r0 * cols + c1].elevationM;
+      const v01 = grid.cells[r1 * cols + c0].elevationM;
+      const v11 = grid.cells[r1 * cols + c1].elevationM;
+      elevArr[pIdx] = (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+    }
+  }
+
+  const fCols = 96;
+  const fRows = 100;
+  const fLats = [];
+  const fLngs = [];
+  for (let r = 0; r < fRows; r++) fLats.push(max_lat - (r / (fRows - 1)) * (max_lat - min_lat));
+  for (let c = 0; c < fCols; c++) fLngs.push(min_lng + (c / (fCols - 1)) * (max_lng - min_lng));
+  const fDem = new Float32Array(fRows * fCols);
+  for (let r = 0; r < fRows; r++) {
+    for (let c = 0; c < fCols; c++) {
+      fDem[r * fCols + c] = bilinearSample(grid, fLats[r], fLngs[c], (cell) => cell.elevationM);
+    }
+  }
+
+  return {
+    W, H, cols, activeIndices, maskPixels,
+    c0Arr, c1Arr, r0Arr, r1Arr, txArr, tyArr, elevArr,
+    workCanvas: maskCanvas,
+    workCtx: mctx,
+    staticDemUrl: null,
+    staticDemContours: null,
+    contourGrid: { fCols, fRows, fLats, fLngs, fDem }
+  };
+}
+
+function renderRasterDataUrl(rc, pixelColorFn) {
+  const imgData = rc.workCtx.createImageData(rc.W, rc.H);
+  const data = imgData.data;
+
+  for (let i = 0; i < rc.activeIndices.length; i++) {
+    const pIdx = rc.activeIndices[i];
+    const rgba = pixelColorFn(pIdx, rc);
+    if (!rgba || rgba[3] === 0) continue;
+    const off = pIdx * 4;
+    data[off] = rgba[0];
+    data[off + 1] = rgba[1];
+    data[off + 2] = rgba[2];
+    data[off + 3] = rgba[3];
+  }
+
+  rc.workCtx.putImageData(imgData, 0, 0);
+  return rc.workCanvas.toDataURL('image/png');
+}
+
+function sampleBilinearOnPixel(grid, rc, pIdx, accessor) {
+  const cols = rc.cols;
+  const c0 = rc.c0Arr[pIdx], c1 = rc.c1Arr[pIdx];
+  const r0 = rc.r0Arr[pIdx], r1 = rc.r1Arr[pIdx];
+  const tx = rc.txArr[pIdx], ty = rc.tyArr[pIdx];
+  const v00 = accessor(grid.cells[r0 * cols + c0]);
+  const v10 = accessor(grid.cells[r0 * cols + c1]);
+  const v01 = accessor(grid.cells[r1 * cols + c0]);
+  const v11 = accessor(grid.cells[r1 * cols + c1]);
+  return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+}
+
+function initLeafletBaseAndPanes(containerEl, center, boundaryGeoJson, { zoomControl = false } = {}) {
+  const L = window.L;
+  const map = L.map(containerEl, {
+    center: [center.lat, center.lon],
+    zoom: 12,
+    zoomControl
+  });
+
+  const rasterPane = map.createPane('rasterPane');
+  rasterPane.style.zIndex = 350;
+  const waterwayPane = map.createPane('waterwayPane');
+  waterwayPane.style.zIndex = 430;
+  const highlightPane = map.createPane('highlightPane');
+  highlightPane.style.zIndex = 460;
+  const icsPane = map.createPane('icsPane');
+  icsPane.style.zIndex = 475;
+
+  const basemaps = {
+    osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }),
+    satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      attribution: 'Tiles &copy; Esri'
+    }),
+    topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      maxZoom: 17,
+      attribution: '&copy; OpenTopoMap (CC-BY-SA)'
+    })
+  };
+  basemaps.osm.addTo(map);
+  L.control.scale({ metric: true, imperial: false }).addTo(map);
+
+  let boundaryBounds = null;
+  if (boundaryGeoJson) {
+    boundaryBounds = L.geoJSON(boundaryGeoJson).getBounds();
+    map.fitBounds(boundaryBounds, { padding: [18, 18] });
+  }
+  return { map, basemaps, boundaryBounds };
+}
+
+function drawBoundaryGeoJsonLayer(L, boundaryGeoJson, targetGroup, onClick = null) {
+  if (!boundaryGeoJson) return;
+  const layer = L.geoJSON(boundaryGeoJson, {
+    style: {
+      color: '#7e22ce',
+      weight: 3.0,
+      opacity: 0.95,
+      fillColor: '#a855f7',
+      fillOpacity: 0.03
+    }
+  }).bindTooltip('แนวเขตตำบลตาสิทธิ์ (รหัส DOPA 210602 | 63.70 ตร.กม. — นอกเขต ทต.จอมพลเจ้าพระยา)', { sticky: true });
+  if (onClick) {
+    layer.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+      onClick();
+    });
+  }
+  layer.addTo(targetGroup);
+}
+
+function drawDynamicFloodOverlayGroup(L, grid, rc, simState, imageBounds, targetGroup) {
+  const dynMaxDepth = simState?.overlandMaxDepthM || 0;
+  if (dynMaxDepth < 0.08) return;
+  const dynFloodUrl = renderRasterDataUrl(rc, (pIdx) => {
+    const d = sampleBilinearOnPixel(grid, rc, pIdx, (c) => Number(c.depthEstM) || 0);
+    if (d < 0.08) return null;
+    const rgb = sampleColorRamp([
+      [0.08, [125, 211, 252]],
+      [0.10, [56, 189, 248]],
+      [0.30, [2, 132, 199]],
+      [0.60, [29, 78, 216]],
+      [1.00, [126, 34, 206]]
+    ], d);
+    const alpha = d < 0.10 ? Math.round(90 + ((d - 0.08) / 0.02) * 55) : Math.round(Math.min(205, 145 + d * 48));
+    return [rgb[0], rgb[1], rgb[2], alpha];
+  });
+  L.imageOverlay(dynFloodUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(targetGroup);
+
+  const { fCols, fRows, fLats, fLngs } = rc.contourGrid;
+  const fDepth = new Float32Array(fRows * fCols);
+  for (let r = 0; r < fRows; r++) {
+    for (let c = 0; c < fCols; c++) {
+      fDepth[r * fCols + c] = bilinearSample(grid, fLats[r], fLngs[c], (cell) => Number(cell.depthEstM) || 0);
+    }
+  }
+  const dynShorelineSegs = buildContourPolylines(fDepth, fRows, fCols, fLats, fLngs, 0.10, grid.boundaryRings);
+  if (dynShorelineSegs.length > 0) {
+    L.polyline(dynShorelineSegs, {
+      pane: 'waterwayPane',
+      color: '#0369a1',
+      weight: 2.0,
+      opacity: 0.9,
+      dashArray: '4,3'
+    })
+      .bindTooltip('แนวขอบเขตน้ำท่วมแบบจำลอง (ฝน × เวลา) ระดับลึก >= 10 ซม.', { sticky: true })
+      .addTo(targetGroup);
+  }
+}
+
+function drawMslFloodOverlayGroup(L, grid, rc, mslAssessment, imageBounds, targetGroup) {
+  const floodLevel = mslAssessment?.floodLevelMsl ?? 72;
+  const floodUrl = renderRasterDataUrl(rc, (pIdx) => {
+    const depth = floodLevel - rc.elevArr[pIdx];
+    if (depth <= 0) return null;
+    const rgb = sampleColorRamp([
+      [0, [56, 189, 248]],
+      [4, [2, 132, 199]],
+      [12, [29, 78, 216]],
+      [25, [49, 46, 129]]
+    ], depth);
+    return [rgb[0], rgb[1], rgb[2], 172];
+  });
+  L.imageOverlay(floodUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(targetGroup);
+
+  const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
+  const shorelineSegs = buildContourPolylines(fDem, fRows, fCols, fLats, fLngs, floodLevel, grid.boundaryRings);
+  if (shorelineSegs.length > 0) {
+    L.polyline(shorelineSegs, {
+      color: '#1e3a8a',
+      weight: 2.3,
+      opacity: 0.92
+    })
+      .bindTooltip(`แนวขอบเขตน้ำท่วมที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.`, { sticky: true })
+      .addTo(targetGroup);
+  }
+}
+
 export class TasitGisMap {
-  constructor(mapContainerEl, inspectorEl, coordsReadoutEl, tasitParams, demData, boundaryGeoJson, waterwaysGeoJson, drainageData, grid) {
+  constructor(mapContainerEl, inspectorEl, coordsReadoutEl, tasitParams, demData, boundaryGeoJson, waterwaysGeoJson, drainageData, grid, sharedRasterCache = null) {
     this.container = mapContainerEl;
     this.inspectorEl = inspectorEl;
     this.coordsReadoutEl = coordsReadoutEl;
@@ -136,22 +401,23 @@ export class TasitGisMap {
     this.drainageData = drainageData;
     this.grid = grid;
 
+    // ค่าเริ่มต้นแผนที่หลักเปิดเพียง 3 ชั้นข้อมูลเท่านั้น: แนวเขต อบต., ลำน้ำจริง OSM, และความสูง DEM m MSL
     this.layers = {
       boundary_tasit: true,
       osm_waterways: true,
-      canal_overflow_zones: true,
-      dynamic_rain_flood: true,
       dem_elevation_msl: true,
+      canal_overflow_zones: false,
+      dynamic_rain_flood: false,
       inundation_msl: false,
       flood_risk_heatmap: false,
-      verified_points: true,
-      reservoir_ref: true,
+      verified_points: false,
+      reservoir_ref: false,
       canal_flow: false,
       land_use: false,
       twi_layer: false,
-      ics_command_posts: true,
-      ics_shelter_candidates: true,
-      ics_road_crossings: true,
+      ics_command_posts: false,
+      ics_shelter_candidates: false,
+      ics_road_crossings: false,
       ics_pump_sandbag_deployments: false
     };
 
@@ -163,157 +429,21 @@ export class TasitGisMap {
     this.activeBasemapKey = 'osm';
     this.overlayGroups = {};
     this.boundaryBounds = null;
-    this.rasterCache = null;
+    this.rasterCache = sharedRasterCache || createSharedRasterCache(grid);
     this.osmLayerById = new Map();
     this.schematicLayerByCanalId = new Map();
     this.schematicLayerByCatalogId = new Map();
     this.highlightGroup = null;
 
-    this._initRasterLookup();
     this._initLeaflet();
   }
 
-  /**
-   * เตรียมตารางพิกัด Mercator + Bilinear Weights และ Mask ตัดขอบแนวเขต ต.ตาสิทธิ์ ครั้งเดียวเพื่อเรนเดอร์ Raster เรียบเนียนความเร็วสูง
-   */
-  _initRasterLookup() {
-    const W = 540;
-    const H = 560;
-    const { min_lng, max_lng, min_lat, max_lat } = this.grid.bounds;
-    const yMercMin = latToMercY(min_lat);
-    const yMercMax = latToMercY(max_lat);
-
-    // สร้าง Mask จากแนวเขตจริงใน Canvas
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = W;
-    maskCanvas.height = H;
-    const mctx = maskCanvas.getContext('2d');
-    mctx.clearRect(0, 0, W, H);
-
-    if (this.grid.boundaryRings && this.grid.boundaryRings.length > 0) {
-      mctx.fillStyle = '#000000';
-      mctx.beginPath();
-      for (const ring of this.grid.boundaryRings) {
-        ring.forEach(([lon, lat], i) => {
-          const px = ((lon - min_lng) / (max_lng - min_lng)) * (W - 1);
-          const py = ((yMercMax - latToMercY(lat)) / (yMercMax - yMercMin)) * (H - 1);
-          if (i === 0) mctx.moveTo(px, py);
-          else mctx.lineTo(px, py);
-        });
-        mctx.closePath();
-      }
-      mctx.fill();
-    } else {
-      mctx.fillStyle = '#000000';
-      mctx.fillRect(0, 0, W, H);
-    }
-
-    const maskPixels = mctx.getImageData(0, 0, W, H).data;
-    const activeIndices = [];
-    const cols = this.grid.cols;
-    const rows = this.grid.rows;
-    const dLng = (max_lng - min_lng) / cols;
-    const dLat = (max_lat - min_lat) / rows;
-
-    const total = W * H;
-    const c0Arr = new Uint8Array(total);
-    const c1Arr = new Uint8Array(total);
-    const r0Arr = new Uint8Array(total);
-    const r1Arr = new Uint8Array(total);
-    const txArr = new Float32Array(total);
-    const tyArr = new Float32Array(total);
-    const elevArr = new Float32Array(total);
-
-    for (let py = 0; py < H; py++) {
-      const yMerc = yMercMax - (py / (H - 1)) * (yMercMax - yMercMin);
-      const lat = mercYToLat(yMerc);
-      const rowF = Math.max(0, Math.min(rows - 1, (max_lat - lat) / dLat - 0.5));
-      const r0 = Math.floor(rowF);
-      const r1 = Math.min(rows - 1, r0 + 1);
-      const ty = rowF - r0;
-
-      for (let px = 0; px < W; px++) {
-        const pIdx = py * W + px;
-        if (maskPixels[pIdx * 4 + 3] < 64) continue;
-        activeIndices.push(pIdx);
-
-        const lng = min_lng + (px / (W - 1)) * (max_lng - min_lng);
-        const colF = Math.max(0, Math.min(cols - 1, (lng - min_lng) / dLng - 0.5));
-        const c0 = Math.floor(colF);
-        const c1 = Math.min(cols - 1, c0 + 1);
-        const tx = colF - c0;
-
-        c0Arr[pIdx] = c0;
-        c1Arr[pIdx] = c1;
-        r0Arr[pIdx] = r0;
-        r1Arr[pIdx] = r1;
-        txArr[pIdx] = tx;
-        tyArr[pIdx] = ty;
-
-        const v00 = this.grid.cells[r0 * cols + c0].elevationM;
-        const v10 = this.grid.cells[r0 * cols + c1].elevationM;
-        const v01 = this.grid.cells[r1 * cols + c0].elevationM;
-        const v11 = this.grid.cells[r1 * cols + c1].elevationM;
-        elevArr[pIdx] = (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
-      }
-    }
-
-    // สร้างข้อมูล Contour grid ละเอียด (96x100) สำหรับ Marching Squares
-    const fCols = 96;
-    const fRows = 100;
-    const fLats = [];
-    const fLngs = [];
-    for (let r = 0; r < fRows; r++) fLats.push(max_lat - (r / (fRows - 1)) * (max_lat - min_lat));
-    for (let c = 0; c < fCols; c++) fLngs.push(min_lng + (c / (fCols - 1)) * (max_lng - min_lng));
-    const fDem = new Float32Array(fRows * fCols);
-    for (let r = 0; r < fRows; r++) {
-      for (let c = 0; c < fCols; c++) {
-        fDem[r * fCols + c] = bilinearSample(this.grid, fLats[r], fLngs[c], (cell) => cell.elevationM);
-      }
-    }
-
-    this.rasterCache = {
-      W, H, cols, activeIndices, maskPixels,
-      c0Arr, c1Arr, r0Arr, r1Arr, txArr, tyArr, elevArr,
-      workCanvas: maskCanvas,
-      workCtx: mctx,
-      staticDemUrl: null,
-      staticDemContours: null,
-      contourGrid: { fCols, fRows, fLats, fLngs, fDem }
-    };
-  }
-
   _buildRasterDataUrl(pixelColorFn) {
-    const rc = this.rasterCache;
-    const imgData = rc.workCtx.createImageData(rc.W, rc.H);
-    const data = imgData.data;
-
-    for (let i = 0; i < rc.activeIndices.length; i++) {
-      const pIdx = rc.activeIndices[i];
-      const rgba = pixelColorFn(pIdx, rc);
-      if (!rgba || rgba[3] === 0) continue;
-      const off = pIdx * 4;
-      data[off] = rgba[0];
-      data[off + 1] = rgba[1];
-      data[off + 2] = rgba[2];
-      data[off + 3] = rgba[3];
-    }
-
-    rc.workCtx.putImageData(imgData, 0, 0);
-    return rc.workCanvas.toDataURL('image/png');
+    return renderRasterDataUrl(this.rasterCache, pixelColorFn);
   }
 
   _sampleBilinearOnPixel(pIdx, accessor) {
-    const rc = this.rasterCache;
-    const cols = rc.cols;
-    const c0 = rc.c0Arr[pIdx], c1 = rc.c1Arr[pIdx];
-    const r0 = rc.r0Arr[pIdx], r1 = rc.r1Arr[pIdx];
-    const tx = rc.txArr[pIdx], ty = rc.tyArr[pIdx];
-    const v00 = accessor(this.grid.cells[r0 * cols + c0]);
-    const v10 = accessor(this.grid.cells[r0 * cols + c1]);
-    const v01 = accessor(this.grid.cells[r1 * cols + c0]);
-    const v11 = accessor(this.grid.cells[r1 * cols + c1]);
-    return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+    return sampleBilinearOnPixel(this.grid, this.rasterCache, pIdx, accessor);
   }
 
   _initLeaflet() {
@@ -323,40 +453,10 @@ export class TasitGisMap {
     }
     const L = window.L;
     const center = this.tasitParams.spatial_reference.map_center;
-
-    this.map = L.map(this.container, {
-      center: [center.lat, center.lon],
-      zoom: 12,
-      zoomControl: false
-    });
-
-    // จัดลำดับ Pane ให้ Raster อยู่ด้านล่าง (350) และเส้นคลอง/polyline อยู่ด้านบนสุดเสมอ (430/460)
-    const rasterPane = this.map.createPane('rasterPane');
-    rasterPane.style.zIndex = 350;
-    const waterwayPane = this.map.createPane('waterwayPane');
-    waterwayPane.style.zIndex = 430;
-    const highlightPane = this.map.createPane('highlightPane');
-    highlightPane.style.zIndex = 460;
-    const icsPane = this.map.createPane('icsPane');
-    icsPane.style.zIndex = 475;
-
-    this.basemaps = {
-      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }),
-      satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 18,
-        attribution: 'Tiles &copy; Esri'
-      }),
-      topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-        maxZoom: 17,
-        attribution: '&copy; OpenTopoMap (CC-BY-SA)'
-      })
-    };
-    this.basemaps.osm.addTo(this.map);
-
-    L.control.scale({ metric: true, imperial: false }).addTo(this.map);
+    const base = initLeafletBaseAndPanes(this.container, center, this.boundaryGeoJson, { zoomControl: false });
+    this.map = base.map;
+    this.basemaps = base.basemaps;
+    this.boundaryBounds = base.boundaryBounds;
 
     for (const key of Object.keys(this.layers)) {
       this.overlayGroups[key] = L.layerGroup();
@@ -365,13 +465,6 @@ export class TasitGisMap {
       }
     }
     this.highlightGroup = L.layerGroup().addTo(this.map);
-
-    // วาดขอบเขตจริง ต.ตาสิทธิ์ (Polyline/GeoJSON) และ Fit View พอดีพื้นที่ อบต.ตาสิทธิ์
-    if (this.boundaryGeoJson) {
-      const geoLayer = L.geoJSON(this.boundaryGeoJson);
-      this.boundaryBounds = geoLayer.getBounds();
-      this.map.fitBounds(this.boundaryBounds, { padding: [20, 20] });
-    }
 
     this.map.on('mousemove', (e) => {
       if (this.coordsReadoutEl) {
@@ -728,24 +821,7 @@ export class TasitGisMap {
 
     Object.values(this.overlayGroups).forEach((g) => g.clearLayers());
 
-    // 1. Layer: เส้น Polyline ล้อมรอบขอบเขตจริง อบต.ตาสิทธิ์ (รหัส DOPA 210602)
-    if (this.boundaryGeoJson) {
-      L.geoJSON(this.boundaryGeoJson, {
-        style: {
-          color: '#7e22ce',
-          weight: 3.2,
-          opacity: 0.95,
-          fillColor: '#a855f7',
-          fillOpacity: 0.03
-        }
-      })
-        .bindTooltip('แนวเขตตำบลตาสิทธิ์ (รหัส DOPA 210602 | 63.70 ตร.กม. — นอกเขต ทต.จอมพลเจ้าพระยา)', { sticky: true })
-        .on('click', (e) => {
-          L.DomEvent.stopPropagation(e);
-          this._inspectBoundary();
-        })
-        .addTo(this.overlayGroups.boundary_tasit);
-    }
+    drawBoundaryGeoJsonLayer(L, this.boundaryGeoJson, this.overlayGroups.boundary_tasit, () => this._inspectBoundary());
 
     // 1.5 Layer: โครงข่ายแม่น้ำ ลำคลอง และแหล่งน้ำจริงจาก OpenStreetMap (79 features)
     this.osmLayerById.clear();
@@ -958,70 +1034,9 @@ export class TasitGisMap {
         .addTo(this.overlayGroups.dem_elevation_msl);
     }
 
-    // 3A. Layer: พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา) — Smooth Bilinear Raster + เส้นขอบความลึก >= 10 ซม.
-    const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
-    const dynMaxDepth = this.simState?.overlandMaxDepthM || 0;
-    if (dynMaxDepth >= 0.08) {
-      const dynFloodUrl = this._buildRasterDataUrl((pIdx) => {
-        const d = this._sampleBilinearOnPixel(pIdx, (c) => Number(c.depthEstM) || 0);
-        if (d < 0.08) return null;
-        const rgb = sampleColorRamp([
-          [0.08, [125, 211, 252]],
-          [0.10, [56, 189, 248]],
-          [0.30, [2, 132, 199]],
-          [0.60, [29, 78, 216]],
-          [1.00, [126, 34, 206]]
-        ], d);
-        const alpha = d < 0.10 ? Math.round(90 + ((d - 0.08) / 0.02) * 55) : Math.round(Math.min(205, 145 + d * 48));
-        return [rgb[0], rgb[1], rgb[2], alpha];
-      });
-      L.imageOverlay(dynFloodUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.dynamic_rain_flood);
-
-      const fDepth = new Float32Array(fRows * fCols);
-      for (let r = 0; r < fRows; r++) {
-        for (let c = 0; c < fCols; c++) {
-          fDepth[r * fCols + c] = bilinearSample(this.grid, fLats[r], fLngs[c], (cell) => Number(cell.depthEstM) || 0);
-        }
-      }
-      const dynShorelineSegs = buildContourPolylines(fDepth, fRows, fCols, fLats, fLngs, 0.10, this.grid.boundaryRings);
-      if (dynShorelineSegs.length > 0) {
-        L.polyline(dynShorelineSegs, {
-          pane: 'waterwayPane',
-          color: '#0369a1',
-          weight: 2.0,
-          opacity: 0.9,
-          dashArray: '4,3'
-        })
-          .bindTooltip('แนวขอบเขตน้ำท่วมจำลอง (ฝน × เวลา) ระดับลึก >= 10 ซม.', { sticky: true })
-          .addTo(this.overlayGroups.dynamic_rain_flood);
-      }
-    }
-
-    // 3B. Layer: พื้นที่น้ำท่วมตามระดับ ม.รทก. (Smooth Flood Surface + แนวขอบน้ำท่วม Flood Shoreline)
-    const floodLevel = this.mslAssessment?.floodLevelMsl ?? 72;
-    const floodUrl = this._buildRasterDataUrl((pIdx) => {
-      const depth = floodLevel - rc.elevArr[pIdx];
-      if (depth <= 0) return null;
-      const rgb = sampleColorRamp([
-        [0, [56, 189, 248]],
-        [4, [2, 132, 199]],
-        [12, [29, 78, 216]],
-        [25, [49, 46, 129]]
-      ], depth);
-      return [rgb[0], rgb[1], rgb[2], 172];
-    });
-    L.imageOverlay(floodUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.inundation_msl);
-
-    const shorelineSegs = buildContourPolylines(fDem, fRows, fCols, fLats, fLngs, floodLevel, this.grid.boundaryRings);
-    if (shorelineSegs.length > 0) {
-      L.polyline(shorelineSegs, {
-        color: '#1e3a8a',
-        weight: 2.3,
-        opacity: 0.92
-      })
-        .bindTooltip(`แนวขอบเขตน้ำท่วมที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.`, { sticky: true })
-        .addTo(this.overlayGroups.inundation_msl);
-    }
+    // 3A & 3B: ผืนน้ำท่วมจำลอง ฝน×เวลา และ ม.รทก. (ใช้ร่วม helper เพื่อลดโค้ดซ้ำ)
+    drawDynamicFloodOverlayGroup(L, this.grid, rc, this.simState, imageBounds, this.overlayGroups.dynamic_rain_flood);
+    drawMslFloodOverlayGroup(L, this.grid, rc, this.mslAssessment, imageBounds, this.overlayGroups.inundation_msl);
 
     // 4. Layer: แผนที่ความเสี่ยง AHP FSI 5 ระดับ (Smooth Bilinear Raster)
     const fsiUrl = this._buildRasterDataUrl((pIdx) => {
@@ -1380,6 +1395,198 @@ export class TasitGisMap {
           `;
         });
         m.addTo(this.overlayGroups.ics_pump_sandbag_deployments);
+      }
+    }
+  }
+}
+
+/**
+ * แผนที่แยกอิสระสำหรับแสดงผลเปรียบเทียบ 2 รูปแบบด้านล่าง:
+ * - mode: 'model_flood' -> แผนที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา)
+ * - mode: 'msl_flood'   -> แผนที่น้ำท่วมตามระดับน้ำทะเล (ม.รทก. / m MSL)
+ */
+export class SplitFloodMap {
+  constructor({ containerEl, mode, tasitParams, boundaryGeoJson, waterwaysGeoJson, grid, sharedRasterCache }) {
+    this.container = containerEl;
+    this.mode = mode;
+    this.tasitParams = tasitParams;
+    this.boundaryGeoJson = boundaryGeoJson;
+    this.waterwaysGeoJson = waterwaysGeoJson;
+    this.grid = grid;
+    this.rasterCache = sharedRasterCache || createSharedRasterCache(grid);
+
+    this.map = null;
+    this.basemaps = {};
+    this.activeBasemapKey = 'osm';
+    this.boundaryBounds = null;
+    this.overlayGroup = null;
+    this.highlightGroup = null;
+    this.simState = null;
+    this.mslAssessment = null;
+
+    this._init();
+  }
+
+  _init() {
+    if (!this.container || typeof window.L === 'undefined') return;
+    const L = window.L;
+    const center = this.tasitParams.spatial_reference.map_center;
+    const base = initLeafletBaseAndPanes(this.container, center, this.boundaryGeoJson, { zoomControl: true });
+    this.map = base.map;
+    this.basemaps = base.basemaps;
+    this.boundaryBounds = base.boundaryBounds;
+    this.overlayGroup = L.layerGroup().addTo(this.map);
+    this.highlightGroup = L.layerGroup().addTo(this.map);
+  }
+
+  setBasemap(key) {
+    if (!this.map || !this.basemaps[key] || key === this.activeBasemapKey) return;
+    if (this.basemaps[this.activeBasemapKey]) this.map.removeLayer(this.basemaps[this.activeBasemapKey]);
+    this.basemaps[key].addTo(this.map);
+    this.activeBasemapKey = key;
+  }
+
+  invalidateSize() {
+    if (this.map) this.map.invalidateSize({ animate: false });
+  }
+
+  focusCoordinates(lat, lon, zoom = 15, label = null) {
+    if (!this.map) return;
+    const L = window.L;
+    if (this.highlightGroup) this.highlightGroup.clearLayers();
+    this.map.setView([lat, lon], zoom);
+    const halo = L.circleMarker([lat, lon], {
+      pane: 'highlightPane',
+      radius: 14,
+      color: '#facc15',
+      weight: 3.5,
+      fillColor: '#facc15',
+      fillOpacity: 0.28
+    });
+    if (label) halo.bindTooltip(label, { permanent: true, direction: 'top', className: 'map-label-normal' });
+    halo.addTo(this.highlightGroup);
+  }
+
+  focusCanalOverflow(canalResult) {
+    if (!this.map || !canalResult) return;
+    const L = window.L;
+    if (this.highlightGroup) this.highlightGroup.clearLayers();
+    const areas = canalResult.overflowAreas || [];
+    if (areas.length === 0) return;
+    const pts = [];
+    areas.forEach((area, idx) => {
+      pts.push([area.lat, area.lon]);
+      L.circleMarker([area.lat, area.lon], {
+        pane: 'highlightPane',
+        radius: 13,
+        color: '#facc15',
+        weight: 3.5,
+        fillColor: canalResult.loadStatus.color,
+        fillOpacity: 0.45
+      })
+        .bindTooltip(`${area.area_name_th} (${canalResult.loadPct.toFixed(0)}%)`, { permanent: idx === 0, direction: 'top' })
+        .addTo(this.highlightGroup);
+    });
+    if (pts.length === 1) this.map.setView(pts[0], 14);
+    else this.map.fitBounds(pts, { padding: [50, 50], maxZoom: 14 });
+  }
+
+  setData(grid, simState, mslAssessment) {
+    this.grid = grid;
+    this.simState = simState;
+    this.mslAssessment = mslAssessment;
+    this.render();
+  }
+
+  render() {
+    if (!this.map || typeof window.L === 'undefined' || !this.grid || !this.overlayGroup) return;
+    const L = window.L;
+    const { min_lat, max_lat, min_lng, max_lng } = this.grid.bounds;
+    const imageBounds = [[min_lat, min_lng], [max_lat, max_lng]];
+
+    this.overlayGroup.clearLayers();
+
+    // 1. แนวเขต อบต.ตาสิทธิ์
+    drawBoundaryGeoJsonLayer(L, this.boundaryGeoJson, this.overlayGroup);
+
+    // 2. โครงข่ายลำน้ำจริง OSM (ระบายสีตามภาระน้ำเฉพาะแผนที่แบบจำลอง)
+    if (this.waterwaysGeoJson?.features) {
+      const canalMapByWay = this.mode === 'model_flood'
+        ? (this.simState?.canalCapacities?.canalByOsmWayId || null)
+        : null;
+      L.geoJSON(this.waterwaysGeoJson, {
+        pane: 'waterwayPane',
+        filter: (feat) => ['river', 'canal', 'stream', 'reservoir'].includes(feat.properties?.category),
+        style: (feat) => {
+          const osmId = feat.properties?.osm_id;
+          const modeled = canalMapByWay?.get(osmId);
+          if (modeled) {
+            return {
+              color: modeled.loadStatus.color,
+              weight: modeled.isOverflowing ? 4.6 : 3.4,
+              opacity: 0.96
+            };
+          }
+          const cat = feat.properties?.category;
+          if (cat === 'reservoir') return { color: '#0369a1', weight: 1.4, fillColor: '#0284c7', fillOpacity: 0.3 };
+          if (cat === 'river') return { color: '#1d4ed8', weight: 3.0, opacity: 0.9 };
+          if (cat === 'canal') return { color: '#0284c7', weight: 2.3, opacity: 0.85 };
+          return { color: '#0ea5e9', weight: 1.8, opacity: 0.8 };
+        }
+      }).addTo(this.overlayGroup);
+    }
+
+    // 3. ชั้นข้อมูลเฉพาะของแต่ละแผนที่ (ใช้ Smooth L.imageOverlay + เส้น Contour เท่านั้น)
+    if (this.mode === 'model_flood') {
+      drawDynamicFloodOverlayGroup(L, this.grid, this.rasterCache, this.simState, imageBounds, this.overlayGroup);
+
+      const zones = this.simState?.canalCapacities?.overflowZones || [];
+      for (const area of zones) {
+        if (!area.isOverflowing && area.loadRatio < 0.8) continue;
+        L.circleMarker([area.lat, area.lon], {
+          pane: 'highlightPane',
+          radius: area.isOverflowing ? 8.5 : 6.5,
+          color: '#ffffff',
+          weight: 2,
+          dashArray: area.is_demo_geometry ? '3,2' : null,
+          fillColor: area.loadStatus.color,
+          fillOpacity: 0.95
+        })
+          .bindTooltip(`${area.area_name_th} (${area.loadStatus.short_th} ${(area.loadRatio * 100).toFixed(0)}%)`, {
+            sticky: true,
+            direction: 'top'
+          })
+          .addTo(this.overlayGroup);
+      }
+    } else if (this.mode === 'msl_flood') {
+      drawMslFloodOverlayGroup(L, this.grid, this.rasterCache, this.mslAssessment, imageBounds, this.overlayGroup);
+
+      const floodLevel = this.mslAssessment?.floodLevelMsl ?? 72;
+      for (const pt of (this.tasitParams?.spatial_reference?.verified_points || [])) {
+        if (pt.category === 'reservoir' || pt.category === 'administration_neighbor') continue;
+        const mslItem = this.mslAssessment?.verifiedAssessment?.find((a) => a.id === pt.id);
+        const isFlooded = Boolean(mslItem?.isFlooded);
+        const m = L.circleMarker([pt.lat, pt.lon], {
+          pane: 'highlightPane',
+          radius: 7.5,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: isFlooded ? '#dc2626' : '#16a34a',
+          fillOpacity: 0.95
+        });
+        const label = mslItem
+          ? `${pt.name_th.split(' (')[0]} (${mslItem.groundMsl.toFixed(0)} ม.รทก. | ${isFlooded ? `ท่วม ${mslItem.depthM.toFixed(1)} ม.` : 'พ้นน้ำ'})`
+          : pt.name_th;
+        m.bindTooltip(label, {
+          permanent: pt.category === 'village' || pt.category === 'administration',
+          direction: 'top',
+          className: isFlooded ? 'map-label-flooded' : 'map-label-normal'
+        });
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          m.bindPopup(`<strong>${pt.name_th}</strong><br>ระดับอ้างอิง ${floodLevel.toFixed(1)} ม.รทก.: ${isFlooded ? `ท่วม ~${mslItem.depthM.toFixed(1)} ม.` : 'พ้นน้ำ'}`).openPopup();
+        });
+        m.addTo(this.overlayGroup);
       }
     }
   }

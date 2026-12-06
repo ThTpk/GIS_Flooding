@@ -20,7 +20,7 @@ import {
   saveIcsOpsState,
   resetIcsOpsState
 } from './models/icsEscalation.js';
-import { TasitGisMap } from './ui/gisMap.js';
+import { TasitGisMap, SplitFloodMap } from './ui/gisMap.js';
 import {
   renderSimulationOutputs,
   renderGovernancePanel,
@@ -113,6 +113,24 @@ async function initApp() {
       drainageData,
       grid
     );
+    const modelFloodMap = new SplitFloodMap({
+      containerEl: document.getElementById('map-model-flood'),
+      mode: 'model_flood',
+      tasitParams,
+      boundaryGeoJson,
+      waterwaysGeoJson,
+      grid,
+      sharedRasterCache: gisMap.rasterCache
+    });
+    const mslFloodMap = new SplitFloodMap({
+      containerEl: document.getElementById('map-msl-flood'),
+      mode: 'msl_flood',
+      tasitParams,
+      boundaryGeoJson,
+      waterwaysGeoJson,
+      grid,
+      sharedRasterCache: gisMap.rasterCache
+    });
     const actionCenter = new FloodActionCenter(
       document.getElementById('action-center-content'),
       checklists
@@ -186,6 +204,8 @@ async function initApp() {
     const mslPanelEl = document.getElementById('msl-assessment-panel');
     const riverDrainagePanelEl = document.getElementById('river-drainage-panel');
     const rainDurationPanelEl = document.getElementById('rain-duration-panel');
+    const modelFloodStatsEl = document.getElementById('model-flood-stats-bar');
+    const mslFloodStatsEl = document.getElementById('msl-flood-stats-bar');
     const icsStripEl = document.getElementById('ics-escalation-strip');
     const icsCommandPanelEl = document.getElementById('ics-command-panel');
     const citizenPanelEl = document.getElementById('citizen-emergency-panel');
@@ -213,6 +233,33 @@ async function initApp() {
       if (scenarioDescEl) scenarioDescEl.textContent = sc.description;
     }
 
+    function updateSplitFloodStatsBars() {
+      if (modelFloodStatsEl && lastSimState?.dynamicFloodSummary) {
+        const rain = lastSimState.rainfall;
+        const sum = lastSimState.dynamicFloodSummary;
+        const totalCanals = lastSimState.canalCapacities?.canals?.length || 8;
+        const ovCount = sum.overflowingCanals.length;
+        modelFloodStatsEl.innerHTML = `
+          <span><strong>P = I × t:</strong> ${rain.intensityMmHr.toFixed(0)} × ${rain.durationHr.toFixed(1)} = <strong>${rain.eventRainfallMm.toFixed(1)} มม.</strong></span>
+          <span><strong>พื้นที่ท่วม (≥10 ซม.):</strong> <strong>${sum.area10cmKm2.toFixed(2)} ตร.กม.</strong> (${sum.area10cmPct.toFixed(1)}%)</span>
+          <span><strong>ความลึกสูงสุด:</strong> <strong style="color:${sum.maxDepthM >= 0.3 ? '#dc2626' : '#0284c7'}">${(sum.maxDepthM * 100).toFixed(0)} ซม.</strong></span>
+          <span><strong>คลองล้นตลิ่ง:</strong> <strong style="color:${ovCount > 0 ? '#dc2626' : '#16a34a'}">${ovCount} / ${totalCanals} คลอง</strong></span>
+        `;
+      }
+      if (mslFloodStatsEl && lastMslAssessment) {
+        const m = lastMslAssessment;
+        const floodedPts = (m.verifiedAssessment || [])
+          .filter((a) => a.category !== 'reservoir' && a.category !== 'administration_neighbor' && a.isFlooded)
+          .map((a) => `${a.name_th.split(' (')[0]} (${a.depthM.toFixed(1)} ม.)`);
+        const ptsText = floodedPts.length > 0 ? floodedPts.join(', ') : 'ทุกจุดอ้างอิง ม.1–ม.4 / อบต. พ้นน้ำ';
+        mslFloodStatsEl.innerHTML = `
+          <span><strong>ระดับน้ำตั้งไว้:</strong> <strong style="color:#1d4ed8">${Number(m.floodLevelMsl ?? inputs.floodMsl.value).toFixed(1)} ม.รทก.</strong></span>
+          <span><strong>พื้นที่ต่ำกว่าระดับน้ำ:</strong> <strong>${m.estimatedFloodedSqkm.toFixed(2)} ตร.กม.</strong> (${m.floodedPct.toFixed(1)}% ของ 63.70 ตร.กม.)</span>
+          <span><strong>จุดกระทบ:</strong> ${ptsText}</span>
+        `;
+      }
+    }
+
     function computeAndRenderIcs(shouldUpdateMap = false) {
       if (!lastSimState) return;
       const floodLevelMsl = Number(inputs.floodMsl.value);
@@ -226,6 +273,9 @@ async function initApp() {
 
       if (shouldUpdateMap) {
         gisMap.setData(grid, lastSimState, lastMslAssessment, icsState);
+        modelFloodMap.setData(grid, lastSimState, lastMslAssessment);
+        mslFloodMap.setData(grid, lastSimState, lastMslAssessment);
+        updateSplitFloodStatsBars();
       }
 
       renderAepBadgeHint(aepHintEl, Number(inputs.returnPeriod.value));
@@ -261,6 +311,7 @@ async function initApp() {
         },
         onFocusLocation: (lat, lon, zoom, label) => {
           gisMap.focusCoordinates(lat, lon, zoom, label);
+          modelFloodMap.focusCoordinates(lat, lon, zoom, label);
         },
         onSwitchReportType: (repType) => {
           activeReportType = repType;
@@ -433,6 +484,7 @@ async function initApp() {
               if (dynCb) dynCb.checked = true;
             }
             gisMap.focusCoordinates(lat, lon, 15, label);
+            modelFloodMap.focusCoordinates(lat, lon, 15, label);
           }
         }
       });
@@ -449,6 +501,8 @@ async function initApp() {
 
     document.getElementById('input-basemap').addEventListener('change', (e) => {
       gisMap.setBasemap(e.target.value);
+      modelFloodMap.setBasemap(e.target.value);
+      mslFloodMap.setBasemap(e.target.value);
     });
 
     document.querySelectorAll('[data-layer]').forEach((cb) => {
@@ -476,6 +530,7 @@ async function initApp() {
           const canalObj = (lastSimState?.canalCapacities?.canals || []).find((c) => c.id === canalId);
           if (!canalObj) return;
           gisMap.focusCanalOverflow(canalObj);
+          modelFloodMap.focusCanalOverflow(canalObj);
           const overflowCb = document.querySelector('input[data-layer="canal_overflow_zones"]');
           if (overflowCb) overflowCb.checked = true;
           const osmCb = document.querySelector('input[data-layer="osm_waterways"]');
@@ -506,6 +561,8 @@ async function initApp() {
             gisMap.map.invalidateSize({ animate: false });
             gisMap.resetView();
           }
+          modelFloodMap.invalidateSize();
+          mslFloodMap.invalidateSize();
         }, 60);
       });
     }
@@ -535,6 +592,8 @@ async function initApp() {
         }
         setTimeout(() => {
           if (gisMap.map) gisMap.map.invalidateSize({ animate: false });
+          modelFloodMap.invalidateSize();
+          mslFloodMap.invalidateSize();
         }, 60);
       });
     });

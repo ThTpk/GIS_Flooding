@@ -195,42 +195,28 @@
       </div>
     </section>
 
-    <!-- คอลัมน์กลาง: แผนที่จริง อบต.ตาสิทธิ์ + Layer ความสูง m MSL + ตัวประเมินน้ำท่วม m MSL -->
+    <!-- คอลัมน์กลาง: แผนที่จริง อบต.ตาสิทธิ์ + Layer ความสูง m MSL (เปิดเริ่มต้น 3 ชั้น) -->
     <section class="panel panel-map" aria-label="แผนที่ GIS จริง อบต.ตาสิทธิ์">
-      <h2>2. แผนที่ อบต.ตาสิทธิ์, ชั้นข้อมูลความสูง (m MSL) &amp; จุดเสี่ยง AHP</h2>
+      <h2>2. แผนที่ภูมิประเทศ &amp; ลำน้ำ อบต.ตาสิทธิ์ (เปิดเริ่มต้น 3 ชั้น)</h2>
       <div class="citation-line" style="margin-bottom:6px;">แผนที่ฐาน: OSM / Esri / OpenTopoMap | แนวเขตจริง: GeoThai/boundaries (DOPA 210602) &amp; OpenGISData-Thailand (63.70 ตร.กม.) | ความสูง: Copernicus DEM GLO-90 (24–200 ม.รทก.) | AHP: Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek &amp; Vojteková (2019)</div>
-
-      <div class="msl-control-bar">
-        <div class="msl-slider-row">
-          <label for="input-flood-msl">ประเมินระดับน้ำท่วมจากระดับน้ำทะเลปานกลาง: <strong id="val-flood-msl" style="color:#1d4ed8;">72.0 ม.รทก. (m MSL)</strong></label>
-          <input id="input-flood-msl" type="range" min="40" max="120" step="0.5" value="72" />
-        </div>
-        <div class="preset-row" style="margin:4px 0 0;">
-          <button class="preset-btn" data-msl-preset="50" type="button">50 ม. (ระดับอ่างฯ ดอกกราย)</button>
-          <button class="preset-btn" data-msl-preset="65" type="button">65 ม. (เริ่มท่วม ม.1)</button>
-          <button class="preset-btn" data-msl-preset="72" type="button">72 ม. (ท่วม ม.1 + ม.4)</button>
-          <button class="preset-btn" data-msl-preset="80" type="button">80 ม. (ถึง อบต./ทต.จอมพลฯ)</button>
-          <button class="preset-btn" data-msl-preset="88" type="button">88 ม. (ท่วม ม.1–ม.4)</button>
-        </div>
-      </div>
 
       <div class="map-toolbar">
         <div class="layer-toggles">
           <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
           <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 79)</label>
-          <label><input type="checkbox" data-layer="canal_overflow_zones" checked /> จุดเสี่ยงคลองล้นตลิ่ง (ตามปริมาณฝน)</label>
-          <label><input type="checkbox" data-layer="dynamic_rain_flood" checked /> พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา)</label>
           <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
+          <label><input type="checkbox" data-layer="canal_overflow_zones" /> จุดเสี่ยงคลองล้นตลิ่ง (ตามปริมาณฝน)</label>
+          <label><input type="checkbox" data-layer="dynamic_rain_flood" /> พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา)</label>
           <label><input type="checkbox" data-layer="inundation_msl" /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
-          <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
-          <label><input type="checkbox" data-layer="reservoir_ref" checked /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
+          <label><input type="checkbox" data-layer="verified_points" /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
+          <label><input type="checkbox" data-layer="reservoir_ref" /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
           <label><input type="checkbox" data-layer="canal_flow" /> แนวคลองสังเขป (ภูไทร/ปลวกแดง/กรำ/หินลอย) + ทล.3138/D8</label>
           <label><input type="checkbox" data-layer="flood_risk_heatmap" /> แผนที่ FSI (AHP 5 ระดับ)</label>
           <label><input type="checkbox" data-layer="land_use" /> LULC (สาธิต)</label>
           <label><input type="checkbox" data-layer="twi_layer" /> ดัชนี TWI</label>
-          <label><input type="checkbox" data-layer="ics_command_posts" checked /> ศูนย์บัญชาการ กอปภ./จุดสำรอง</label>
-          <label><input type="checkbox" data-layer="ics_shelter_candidates" checked /> จุดสูงรอรับรองพักพิง (DEM 82–111 ม.)</label>
-          <label><input type="checkbox" data-layer="ics_road_crossings" checked /> จุดตัดถนน 5 สาย (เปิด/ปิดจราจร)</label>
+          <label><input type="checkbox" data-layer="ics_command_posts" /> ศูนย์บัญชาการ กอปภ./จุดสำรอง</label>
+          <label><input type="checkbox" data-layer="ics_shelter_candidates" /> จุดสูงรอรับรองพักพิง (DEM 82–111 ม.)</label>
+          <label><input type="checkbox" data-layer="ics_road_crossings" /> จุดตัดถนน 5 สาย (เปิด/ปิดจราจร)</label>
           <label><input type="checkbox" data-layer="ics_pump_sandbag_deployments" /> จุดวางกำลังสูบน้ำ–กระสอบทราย</label>
         </div>
         <div class="map-actions">
@@ -317,6 +303,60 @@
       </div>
     </section>
   </main>
+
+  <!-- แผนที่แยกอิสระ 2 ชุดด้านล่าง: น้ำท่วมจากแบบจำลอง (ฝน × เวลา) vs ระดับน้ำทะเล (ม.รทก.) -->
+  <section class="flood-maps-split" aria-label="แผนที่แยกเปรียบเทียบพื้นที่น้ำท่วม 2 รูปแบบ">
+    <article class="panel split-map-card">
+      <div class="split-map-header">
+        <div>
+          <h2>3. แผนที่พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา <code>P = I × t</code>)</h2>
+          <div class="citation-line">อ้างอิงแนวเขต GeoThai/boundaries (DOPA 210602), ลำน้ำ OpenStreetMap Overpass API, DEM Copernicus GLO-90, เกณฑ์ฝน TMD (tmd.go.th) / ศภช. (thaiwater.net), สถานี RID Z.62 (rid.go.th)</div>
+        </div>
+        <span class="badge-demo">แบบจำลอง D8 + Volume-Spread (Demo — รอสอบเทียบ)</span>
+      </div>
+      <div id="model-flood-stats-bar" class="split-stats-bar">กำลังคำนวณผลแบบจำลอง...</div>
+      <div id="map-model-flood" class="split-map-canvas"></div>
+      <div class="split-map-legend">
+        <span>ระดับลึกแบบจำลอง:</span>
+        <span><i class="dot" style="background:#38bdf8"></i>10–30 ซม.</span>
+        <span><i class="dot" style="background:#0284c7"></i>30–60 ซม.</span>
+        <span><i class="dot" style="background:#1d4ed8"></i>60–100 ซม.</span>
+        <span><i class="dot" style="background:#7e22ce"></i>&gt;100 ซม.</span>
+        <span>| เส้นประน้ำเงิน = ขอบน้ำ ≥10 ซม. | จุดส้ม/แดง = คลองเฝ้าระวัง/ล้นตลิ่ง</span>
+      </div>
+    </article>
+
+    <article class="panel split-map-card">
+      <div class="split-map-header">
+        <div>
+          <h2>4. แผนที่พื้นที่น้ำท่วมตามระดับน้ำทะเล (ม.รทก. / m MSL)</h2>
+          <div class="citation-line">ประเมินเชิงระดับภูมิประเทศ (Bathtub Flood Surface) จากความสูง Copernicus DEM GLO-90 (24–200 ม.รทก.) และจุดพิกัดอ้างอิงจริง อบต.ตาสิทธิ์ ม.1–ม.4</div>
+        </div>
+        <span class="badge-verified">DEM จริง m MSL (Copernicus)</span>
+      </div>
+      <div class="msl-control-bar">
+        <div class="msl-slider-row">
+          <label for="input-flood-msl">ประเมินระดับน้ำท่วมจากระดับน้ำทะเลปานกลาง: <strong id="val-flood-msl" style="color:#1d4ed8;">72.0 ม.รทก. (m MSL)</strong></label>
+          <input id="input-flood-msl" type="range" min="40" max="120" step="0.5" value="72" />
+        </div>
+        <div class="preset-row" style="margin:4px 0 0;">
+          <button class="preset-btn" data-msl-preset="50" type="button">50 ม. (ระดับอ่างฯ ดอกกราย)</button>
+          <button class="preset-btn" data-msl-preset="65" type="button">65 ม. (เริ่มท่วม ม.1)</button>
+          <button class="preset-btn" data-msl-preset="72" type="button">72 ม. (ท่วม ม.1 + ม.4)</button>
+          <button class="preset-btn" data-msl-preset="80" type="button">80 ม. (ถึง อบต./ทต.จอมพลฯ)</button>
+          <button class="preset-btn" data-msl-preset="88" type="button">88 ม. (ท่วม ม.1–ม.4)</button>
+        </div>
+      </div>
+      <div id="msl-flood-stats-bar" class="split-stats-bar">กำลังคำนวณพื้นที่ต่ำกว่าระดับ ม.รทก....</div>
+      <div id="map-msl-flood" class="split-map-canvas"></div>
+      <div class="split-map-legend">
+        <span><i class="dot" style="background:#0284c7"></i>พื้นที่ต่ำกว่าระดับน้ำ ม.รทก. + เส้นขอบน้ำ (Shoreline)</span>
+        <span><i class="dot" style="background:#16a34a"></i>จุดอ้างอิงพ้นน้ำ</span>
+        <span><i class="dot" style="background:#dc2626"></i>จุดอ้างอิงท่วม</span>
+        <span>| แนวเขต GeoThai DOPA 210602</span>
+      </div>
+    </article>
+  </section>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module" src="./js/main.js"></script>
