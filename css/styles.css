@@ -308,6 +308,41 @@ body {
   color: #991b1b;
 }
 
+.drainage-summary-bar {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-size: 0.77rem;
+}
+
+.preset-btn.active-preset {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0369a1;
+}
+
+.chain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chain-node {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #0284c7;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+}
+
+.tier-row-active {
+  background: #e0f2fe !important;
+  outline: 2px solid #0284c7;
+}
+
 .map-footer {
   display: flex;
   flex-wrap: wrap;

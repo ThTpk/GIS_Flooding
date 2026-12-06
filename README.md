@@ -23,6 +23,10 @@
     - อ่างเก็บน้ำหนองปลาไหล — ความจุ 163.75 / 205.85 MCM, รับน้ำ 408 ตร.กม. (`กรมชลประทาน rid.go.th / ONWR`)
     - อ่างเก็บน้ำดอกกราย — ความจุ 79.41 / 82.0 MCM, Spillway 340 m³/s, รับน้ำ 291 ตร.กม. (`กรมชลประทาน rid.go.th / อบจ.ระยอง`)
   - แสดงแนวคลองปลวกแดง–คลองกรำ และ ทล.3138 (`Demo / Schematic Geometry`), ทิศทางไหล **D8**, ดัชนี **TWI**, และแผนที่ **FSI 5 ระดับ**
+- **โครงข่ายแม่น้ำ การระบายน้ำ 4 โซน และ 5 ระดับฝน (`js/models/drainageModel.js`, `tasit_waterways.geojson`, `drainage_rainfall_tiers.json`):**
+  - แสดงโครงข่ายลำน้ำและแหล่งน้ำจริง **57 features** จาก **OpenStreetMap Overpass API** (คลองใหญ่, ลำห้วย/คลองระบายน้ำ, ฝาย, ขอบเขตผิวน้ำอ่างฯ หนองปลาไหล, อ่างฯ คลองใหญ่, อ่างฯ ดอกกราย) คลิกตรวจดูชื่อและ `way/<osm_id>` ได้ทันที
+  - แสดงข้อมูล **อ่างเก็บน้ำคลองใหญ่** (`45.47 ล้าน ลบ.ม.`, รับน้ำ `218 ตร.กม.`, `12.96432°N, 101.31324°E`, กรมชลประทาน) ร่วมกับอ่างฯ หนองปลาไหล และอ่างฯ ดอกกราย ในห่วงโซ่ **ลุ่มน้ำสาขาคลองใหญ่ (1,630 ตร.กม.) → แม่น้ำระยอง (~70 กม.) → อ่าวไทย**
+  - คำนวณสมดุลการระบายน้ำ ($Q_{in}$, $Q_{cap,eff}$, Load Ratio $L_R$, $V_{overflow}$, $h_{flood}$, เวลาระบายน้ำ $T_{drain}$) พร้อมปุ่มเลือกเร็ว **ปริมาณฝน 5 ระดับ (5, 25, 65, 120, 180 มม./24 ชม.)** ตามเกณฑ์ **กรมอุตุนิยมวิทยา (TMD)** และ **ศภช.** และตารางเปรียบเทียบครบทั้ง 5 ระดับฝน
 - **แบบจำลองอุทกวิทยา–ชลศาสตร์ (`js/models/hydrology.js`, `overland2d.js`, `ahpRisk.js`):**
   - **GIS-MCDA / AHP (7 ปัจจัย, CR = 0.01136 < 0.10):** Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek & Vojteková (2019), Pattanasri & Srivanit (2022)
   - **SCS-CN Runoff & AMC I/II/III:** USDA-NRCS Technical Release 55 (TR-55, 1986)
@@ -56,18 +60,22 @@
 ├── css/
 │   └── styles.css              # สไตล์หน้าเว็บ
 ├── data/
-│   ├── tasit_parameters.json   # พารามิเตอร์จริง+สาธิตของ อบต.ตาสิทธิ์
-│   ├── tasit_dem_elevation.json # ความสูงพื้นที่จริง 24x25 (Copernicus DEM GLO-90, 24–200 ม.รทก.)
-│   ├── tasit_boundary.geojson  # แนวเขตจริง ต.ตาสิทธิ์ (DOPA 210602, GeoThai/boundaries)
-│   └── action_checklists.json  # เช็กลิสต์บริหารจัดการน้ำท่วม 3 ระยะ
+│   ├── tasit_parameters.json       # พารามิเตอร์จริง+สาธิตของ อบต.ตาสิทธิ์
+│   ├── tasit_dem_elevation.json    # ความสูงพื้นที่จริง 24x25 (Copernicus DEM GLO-90, 24–200 ม.รทก.)
+│   ├── tasit_boundary.geojson      # แนวเขตจริง ต.ตาสิทธิ์ (DOPA 210602, GeoThai/boundaries)
+│   ├── tasit_waterways.geojson     # โครงข่ายแม่น้ำ ลำคลอง และอ่างฯ จริง 57 features (OSM Overpass API)
+│   ├── drainage_rainfall_tiers.json # ห่วงโซ่แม่น้ำ, 4 โซนระบายน้ำ, เกณฑ์ฝน 5 ระดับ TMD/ศภช.
+│   └── action_checklists.json      # เช็กลิสต์บริหารจัดการน้ำท่วม 3 ระยะ
 ├── js/
 │   ├── main.js
-│   ├── models/                 # hydrology.js, overland2d.js, ahpRisk.js, inundationMsl.js
-│   └── ui/                     # gisMap.js, simulationPanel.js, actionCenter.js
-└── research/                   # เอกสารงานวิจัยและกรอบแนวทางจาก Agent 1
+│   ├── models/                     # hydrology.js, drainageModel.js, overland2d.js, ahpRisk.js, inundationMsl.js
+│   └── ui/                         # gisMap.js, simulationPanel.js, actionCenter.js
+└── research/                       # เอกสารงานวิจัยและกรอบแนวทางจาก Agent 1
     ├── 01_flood_management_framework.md
     ├── 02_mathematical_models_and_research.md
-    └── 03_tasit_area_parameters.json
+    ├── 03_tasit_area_parameters.json
+    ├── 04_river_and_drainage_system.md
+    └── 05_drainage_rainfall_tiers.json
 ```
 
 ---
@@ -107,4 +115,8 @@
 16. ฐานข้อมูลพิกัดสถานที่ราชการและหมู่บ้านพื้นที่ ต.ตาสิทธิ์: `yellowpages.co.th` (อบต.ตาสิทธิ์), `watthaifinder.com` (วัดคลองกรำ ม.1), `noplink.com` (ม.2, ม.4), `moph.go.th` / `healthserv.net` (รพ.สต.บ้านหนองค้างคาว ม.3), `Wikipedia` (สำนักงาน ทต.จอมพลเจ้าพระยา) และ `rayongtouristpolice.com` (สถิติประชากร ต.ตาสิทธิ์).
 17. แนวเขตตำบลตาสิทธิ์ (รหัส DOPA `210602`) และข้อมูลพื้นที่อ้างอิง `63.70 ตร.กม.`: `GeoThai/boundaries` (`subdistricts.geojson`) และ `chingchai/OpenGISData-Thailand`.
 18. ข้อมูลความสูงภูมิประเทศ (24–200 ม.รทก. / `m MSL`): `Copernicus DEM GLO-90` ผ่าน Open-Meteo Elevation API (`https://api.open-meteo.com/v1/elevation`).
-19. แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.
+19. กรมอุตุนิยมวิทยา (TMD). *เกณฑ์ปริมาณน้ำฝนรายวัน 5 ระดับ (24 ชั่วโมง)* — [https://www.tmd.go.th](https://www.tmd.go.th).
+20. แผนป้องกันและบรรเทาสาธารณภัยจังหวัดระยอง. *ลุ่มน้ำสาขาคลองใหญ่–แม่น้ำระยอง (1,630 ตร.กม.)* — [https://www.disaster.go.th](https://www.disaster.go.th).
+21. ข้อมูลภูมิศาสตร์แม่น้ำระยอง (ห้วยท่าจาม → คลองใหญ่ → แม่น้ำระยอง ~70 กม. → อ่าวไทย) — [Wikipedia แม่น้ำระยอง](https://th.wikipedia.org/wiki/%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87).
+22. โครงข่ายแม่น้ำ ลำคลอง และอ่างเก็บน้ำ (57 features): `OpenStreetMap contributors via Overpass API` (`https://www.openstreetmap.org`) และ Rossman, L. A. (US EPA). *Storm Water Management Model (SWMM)*.
+23. แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.

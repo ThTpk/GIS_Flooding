@@ -77,6 +77,15 @@ export function renderSimulationOutputs(elements, simState, baselineState, tasit
   elements.overallBadge.textContent = `FSI ${ahp.overallFsi.toFixed(2)} — ${ahp.overallClass.label_th}`;
   elements.overallBadge.style.backgroundColor = ahp.overallClass.color;
 
+  if (elements.drainageSummaryBar && simState.drainageBalance) {
+    const db = simState.drainageBalance;
+    elements.drainageSummaryBar.style.borderLeft = `4px solid ${db.overallStatus.color}`;
+    elements.drainageSummaryBar.innerHTML = `
+      <div><strong>สมดุลระบายน้ำ (L<sub>R</sub> = ${(db.overallLoadRatio * 100).toFixed(0)}%):</strong> ${db.overallStatus.label_th} | ระดับฝน ${db.activeTier.tier}: ${db.activeTier.name_th}</div>
+      <div class="citation-line">Q<sub>in</sub> ${db.totalQIn.toFixed(1)} / Q<sub>cap,eff</sub> ${db.totalQCapEff.toFixed(1)} m³/s | น้ำล้น ${(db.totalOverflowM3 / 1000).toFixed(1)} พัน ลบ.ม. | ระบายแห้งสูงสุด ${db.maxDrainHr.toFixed(1)} ชม. (EPA SWMM / Chow 1988)</div>
+    `;
+  }
+
   elements.villageList.innerHTML = ahp.villageSummaries.map((v) => {
     const src = ptById[v.id]?.source || '-';
     return `
@@ -174,6 +183,85 @@ export function renderMslAssessmentPanel(containerEl, mslAssessment, demData) {
   `;
 }
 
+export function renderRiverAndDrainagePanel(containerEl, drainageData, drainageBalance, allFiveTiers) {
+  if (!containerEl || !drainageData || !drainageBalance) return;
+  const chain = drainageData.river_basin_chain;
+
+  const chainHtml = chain.nodes.map((node) => {
+    let resSubHtml = '';
+    if (node.reservoirs) {
+      resSubHtml = `<ul class="gov-list" style="margin-top:4px;">${node.reservoirs.map((r) => `
+        <li><strong>${r.name_th}</strong>: รนก. ${r.normal_storage_mcm} ล้าน ลบ.ม. | รับน้ำ ${r.catchment_area_sqkm} ตร.กม. ${r.spillway_capacity_cms ? `| Spillway ${r.spillway_capacity_cms} cms` : ''} <span class="muted">(${r.source})</span></li>
+      `).join('')}</ul>`;
+    }
+    return `
+      <div class="chain-node">
+        <div><strong>${node.order}. ${node.name_th}</strong> <span class="badge-verified">ข้อมูลจริง</span></div>
+        <div class="muted" style="font-size:0.74rem;">${node.flow_behavior}</div>
+        ${resSubHtml}
+        <div class="citation-line">อ้างอิง: ${node.source || chain.source_note}</div>
+      </div>
+    `;
+  }).join('');
+
+  const zonesHtml = drainageBalance.zoneResults.map((z) => `
+    <div class="village-card" style="border-left: 4px solid ${z.loadStatus.color}">
+      <div class="village-card-top">
+        <span class="village-name">${z.name_th} <span class="badge-demo">Demo Parameter</span></span>
+        <span class="risk-pill" style="background:${z.loadStatus.color}">L_R ${(z.loadRatio * 100).toFixed(0)}%</span>
+      </div>
+      <div class="village-metrics">
+        <span>Q<sub>in</sub>: <strong>${z.qInCms.toFixed(1)}</strong> / Q<sub>cap,eff</sub>: <strong>${z.qCapEff.toFixed(1)} m³/s</strong></span>
+        <span>ล้น: <strong>${(z.vOverflowM3 / 1000).toFixed(1)} พัน ลบ.ม.</strong></span>
+        <span>ลึกเฉลี่ย: <strong>${(z.hFloodM * 100).toFixed(0)} ซม.</strong></span>
+        <span>ระบายแห้ง: <strong>${z.tDrainHr.toFixed(1)} ชม.</strong></span>
+      </div>
+      <div class="citation-line">ทางน้ำรับน้ำ: ${z.receiving_water_th} | คอขวด: ${z.bottlenecks_and_issues_th[0]}</div>
+    </div>
+  `).join('');
+
+  const activeTierId = drainageBalance.activeTier.id;
+  const tiersRows = allFiveTiers.map(({ tier, balance }) => {
+    const isActive = tier.id === activeTierId;
+    const rangeTxt = tier.rain_24h_max_mm === null ? `> ${tier.rain_24h_min_mm}` : `${tier.rain_24h_min_mm}–${tier.rain_24h_max_mm}`;
+    return `
+      <tr class="${isActive ? 'tier-row-active' : ''}">
+        <td><strong>${tier.tier}. ${tier.name_th.split(' (')[0]}</strong><div class="citation-line">${rangeTxt} มม. (${tier.standard_source.split(' (')[0]})</div></td>
+        <td style="text-align:center;"><span class="risk-pill" style="background:${tier.color}">${(balance.overallLoadRatio * 100).toFixed(0)}%</span></td>
+        <td style="text-align:right;">${(balance.totalOverflowM3 / 1000).toFixed(1)} พัน ลบ.ม.</td>
+        <td style="text-align:right;">${balance.maxDrainHr.toFixed(1)} ชม.</td>
+        <td style="font-size:0.71rem;">${tier.sao_action_th}</td>
+      </tr>
+    `;
+  }).join('');
+
+  containerEl.innerHTML = `
+    <div class="gov-section">
+      <h3>1. ห่วงโซ่โครงข่ายแม่น้ำและทางระบายน้ำจริง</h3>
+      <div class="muted" style="font-size:0.75rem;margin-bottom:6px;">
+        <strong>${chain.main_basin_th}</strong> — ${chain.sub_basin_th} (พื้นที่ <strong>${chain.sub_basin_area_sqkm.toLocaleString()} ตร.กม.</strong>, ความยาวแม่น้ำระยอง ~<strong>${chain.rayong_river_length_km} กม.</strong>)
+      </div>
+      <div class="chain-list">${chainHtml}</div>
+      <div class="citation-line">อ้างอิง: ${chain.source_note} | โครงข่ายสายน้ำ 57 เส้นบนแผนที่: OpenStreetMap Overpass API</div>
+    </div>
+
+    <div class="gov-section">
+      <h3>2. สถานะการระบายน้ำ 4 โซน (ณ ฝน 24 ชม. ${drainageBalance.rain24hMm.toFixed(0)} มม.)</h3>
+      <div class="citation-line" style="margin-bottom:6px;">สมการ: ${drainageData.drainage_balance_equations.description} (ความจุหน้าตัดคลอง/พื้นที่ขังเป็นค่าสาธิตจนกว่าจะสำรวจ GNSS/RTK)</div>
+      <div class="village-list">${zonesHtml}</div>
+    </div>
+
+    <div class="gov-section">
+      <h3>3. ตารางเปรียบเทียบพฤติกรรมการระบายน้ำครบ 5 ระดับฝน (TMD + ศภช.)</h3>
+      <div class="citation-line" style="margin-bottom:4px;">แถวไฮไลต์คือระดับฝนที่กำลังจำลองอยู่ | อ้างอิง: <a href="https://www.tmd.go.th" target="_blank" rel="noopener noreferrer">tmd.go.th</a>, <a href="https://www.thaiwater.net" target="_blank" rel="noopener noreferrer">thaiwater.net</a>, <a href="https://www.disaster.go.th" target="_blank" rel="noopener noreferrer">disaster.go.th</a></div>
+      <table class="gantt-table">
+        <thead><tr><th>ระดับฝน (24 ชม.)</th><th>Load Ratio</th><th>น้ำล้นรวม</th><th>ระบายแห้ง</th><th>แนวทางปฏิบัติ อบต.ตาสิทธิ์</th></tr></thead>
+        <tbody>${tiersRows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 export function renderGovernancePanel(containerEl, tasitParams) {
   if (!containerEl || !tasitParams) return;
 
@@ -213,6 +301,11 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     'ฐานข้อมูลพิกัดสถานที่ราชการและชุมชนท้องถิ่น: yellowpages.co.th (อบต.ตาสิทธิ์), watthaifinder.com (วัดคลองกรำ ม.1), noplink.com (ม.2, ม.4), moph.go.th / healthserv.net (รพ.สต.หนองค้างคาว ม.3), Wikipedia (ทต.จอมพลเจ้าพระยา), และ rayongtouristpolice.com (สถิติประชากร ต.ตาสิทธิ์ ~10,116 คน).',
     'แนวเขตตำบลตาสิทธิ์ (รหัส DOPA 210602) และพื้นที่อ้างอิง 63.70 ตร.กม.: GeoThai/boundaries (subdistricts.geojson) & chingchai/OpenGISData-Thailand.',
     'ข้อมูลระดับสูงภูมิประเทศ (24–200 ม.รทก. / m MSL): Copernicus DEM GLO-90 via Open-Meteo Elevation API (https://api.open-meteo.com/v1/elevation).',
+    'โครงข่ายแม่น้ำ ลำคลอง และอ่างเก็บน้ำจริง (57 features): OpenStreetMap contributors via Overpass API (https://www.openstreetmap.org).',
+    'เกณฑ์ปริมาณน้ำฝนรายวัน 5 ระดับ (ฝนเล็กน้อย–หนักมาก): กรมอุตุนิยมวิทยา (TMD) — <a href="https://www.tmd.go.th" target="_blank" rel="noopener noreferrer">https://www.tmd.go.th</a>.',
+    'แผนป้องกันและบรรเทาสาธารณภัยจังหวัดระยอง (ลุ่มน้ำสาขาคลองใหญ่–แม่น้ำระยอง 1,630 ตร.กม.): กรมป้องกันและบรรเทาสาธารณภัย — <a href="https://www.disaster.go.th" target="_blank" rel="noopener noreferrer">https://www.disaster.go.th</a>.',
+    'ข้อมูลภูมิศาสตร์แม่น้ำระยอง (ห้วยท่าจาม → คลองใหญ่ → แม่น้ำระยอง ~70 กม. → อ่าวไทย): <a href="https://th.wikipedia.org/wiki/%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87" target="_blank" rel="noopener noreferrer">Wikipedia แม่น้ำระยอง</a> และข้อมูลอ่างฯ คลองใหญ่ (45.47 MCM, 218 ตร.กม.) จากกรมชลประทาน.',
+    'Rossman, L. A. (US EPA). Storm Water Management Model (EPA SWMM) User\'s Manual (สมการสมดุลปริมาตรและการระบายน้ำ).',
     'แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.'
   ];
 

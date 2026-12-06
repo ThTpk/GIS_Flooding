@@ -32,17 +32,27 @@ export function computeRainfallAndEws(tasitParams, simParams) {
 
   // I = (a * T^m) / (t_min + b)^n
   const shermanI = (idf.a * Math.pow(T, idf.m)) / Math.pow(tMin + idf.b, idf.n);
-  const intensityMmHr = simParams.custom_intensity_mmhr > 0 ? Number(simParams.custom_intensity_mmhr) : shermanI;
-  const eventRainfallMm = intensityMmHr * durationHr;
-
-  // ปริมาณฝนเทียบเท่า 24 ชม. สำหรับเทียบเกณฑ์ ศภช. (90 / >150 มม./24 ชม.)
   const rpMatch = idf.return_periods.find((r) => r.T_years === T);
   const p24Base = rpMatch
     ? rpMatch.P_24hr_mm
     : ((idf.a * Math.pow(T, idf.m)) / Math.pow(1440 + idf.b, idf.n)) * 24;
-  const rain24hMm = simParams.custom_rain_24h_mm > 0
-    ? Number(simParams.custom_rain_24h_mm)
-    : Math.max(eventRainfallMm, p24Base);
+
+  const hasCustom24h = Number(simParams.custom_rain_24h_mm) > 0;
+  const rain24hMm = hasCustom24h ? Number(simParams.custom_rain_24h_mm) : p24Base;
+
+  // เมื่อผู้ใช้เลือกทดสอบฝน 24 ชม. (เช่น 5 ระดับ TMD/ศภช.) ให้ปรับความเข้มฝนและฝนรวมช่วงจำลองให้สอดคล้อง
+  let intensityMmHr;
+  let eventRainfallMm;
+  if (Number(simParams.custom_intensity_mmhr) > 0) {
+    intensityMmHr = Number(simParams.custom_intensity_mmhr);
+    eventRainfallMm = intensityMmHr * durationHr;
+  } else if (hasCustom24h) {
+    intensityMmHr = (rain24hMm * 0.42) / Math.pow(durationHr, 0.55);
+    eventRainfallMm = rain24hMm * Math.min(1, Math.pow(durationHr / 24, 0.25));
+  } else {
+    intensityMmHr = shermanI;
+    eventRainfallMm = intensityMmHr * durationHr;
+  }
 
   const ewsLevels = tasitParams.rainfall_and_idf_rayong.ews_warning_thresholds.levels;
   let ews = { id: 'normal', level: 0, name_th: 'ปกติ (< 60 มม./24 ชม.)', color: '#16a34a' };

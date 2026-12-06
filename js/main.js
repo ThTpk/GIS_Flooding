@@ -1,18 +1,20 @@
 /**
  * main.js
- * ตัวควบคุมหลัก (Phase 2 + แผนที่จริง Leaflet + DEM ความสูง m MSL + ประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง)
+ * ตัวควบคุมหลัก (Phase 3 — ผสานโครงข่ายแม่น้ำ OSM 57 เส้น + สมดุลระบายน้ำ 5 ระดับฝน TMD/ศภช. + Leaflet DEM m MSL)
  */
 
 import { computeRainfallAndEws, evaluateBasinHydrology } from './models/hydrology.js';
 import { buildSpatialGrid, runOverland2dSimulation } from './models/overland2d.js';
 import { computeAhpFloodRisk } from './models/ahpRisk.js';
 import { assessInundationByMsl } from './models/inundationMsl.js';
+import { evaluateDrainageBalance, evaluateAllFiveRainfallTiers } from './models/drainageModel.js';
 import { TasitGisMap } from './ui/gisMap.js';
 import {
   renderSimulationOutputs,
   renderGovernancePanel,
   renderVerifiedPointsSources,
-  renderMslAssessmentPanel
+  renderMslAssessmentPanel,
+  renderRiverAndDrainagePanel
 } from './ui/simulationPanel.js';
 import { FloodActionCenter } from './ui/actionCenter.js';
 
@@ -22,23 +24,32 @@ async function loadJson(path) {
   return res.json();
 }
 
-function evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, mutateGrid = false) {
+function evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, mutateGrid = false) {
   const rainfall = computeRainfallAndEws(tasitParams, simParams);
   const basin = evaluateBasinHydrology(tasitParams, simParams, rainfall);
   const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams, demData, boundaryGeoJson);
   runOverland2dSimulation(targetGrid, simParams, rainfall);
   const ahp = computeAhpFloodRisk(targetGrid, tasitParams, basin, simParams, rainfall);
-  return { rainfall, basin, ahp };
+  const drainageBalance = evaluateDrainageBalance(
+    drainageData,
+    rainfall.rain24hMm,
+    rainfall.intensityMmHr,
+    rainfall.eventRainfallMm,
+    simParams
+  );
+  return { rainfall, basin, ahp, drainageBalance };
 }
 
 async function initApp() {
   const statusBannerEl = document.getElementById('data-status-banner');
   try {
-    const [tasitParams, checklists, demData, boundaryGeoJson] = await Promise.all([
+    const [tasitParams, checklists, demData, boundaryGeoJson, waterwaysGeoJson, drainageData] = await Promise.all([
       loadJson('./data/tasit_parameters.json'),
       loadJson('./data/action_checklists.json'),
       loadJson('./data/tasit_dem_elevation.json'),
-      loadJson('./data/tasit_boundary.geojson')
+      loadJson('./data/tasit_boundary.geojson'),
+      loadJson('./data/tasit_waterways.geojson'),
+      loadJson('./data/drainage_rainfall_tiers.json')
     ]);
 
     const grid = buildSpatialGrid(tasitParams, demData, boundaryGeoJson);
@@ -49,6 +60,8 @@ async function initApp() {
       tasitParams,
       demData,
       boundaryGeoJson,
+      waterwaysGeoJson,
+      drainageData,
       grid
     );
     const actionCenter = new FloodActionCenter(
@@ -66,7 +79,7 @@ async function initApp() {
       custom_intensity_mmhr: 0,
       custom_rain_24h_mm: 0
     };
-    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, boundaryGeoJson, false);
+    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, boundaryGeoJson, drainageData, false);
 
     const inputs = {
       scenarioMode: document.getElementById('input-scenario-mode'),
@@ -107,6 +120,7 @@ async function initApp() {
       kpiTcHours: document.getElementById('kpi-tc-hours'),
       ewsPill: document.getElementById('ews-pill'),
       baselineDeltaEl: document.getElementById('baseline-delta-bar'),
+      drainageSummaryBar: document.getElementById('drainage-summary-bar'),
       overallBadge: document.getElementById('overall-risk-badge'),
       villageList: document.getElementById('village-risk-list'),
       hydrographSvg: document.getElementById('hydrograph-svg'),
@@ -114,6 +128,7 @@ async function initApp() {
     };
 
     const mslPanelEl = document.getElementById('msl-assessment-panel');
+    const riverDrainagePanelEl = document.getElementById('river-drainage-panel');
     let lastSimState = null;
 
     function applyScenarioTemplate(scenarioId) {
@@ -169,14 +184,16 @@ async function initApp() {
       valueLabels.suds.textContent = `-${simParams.suds_cn_reduction} CN`;
       valueLabels.detention.textContent = `${(simParams.detention_volume_m3 / 1000).toFixed(0)} พัน ลบ.ม.`;
 
-      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, true);
+      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, true);
       const floodLevelMsl = Number(inputs.floodMsl.value);
       valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
       const mslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
+      const allFiveTiers = evaluateAllFiveRainfallTiers(drainageData, simParams);
 
       gisMap.setData(grid, lastSimState, mslAssessment);
       renderSimulationOutputs(outputEls, lastSimState, baselineState, tasitParams);
       renderMslAssessmentPanel(mslPanelEl, mslAssessment, demData);
+      renderRiverAndDrainagePanel(riverDrainagePanelEl, drainageData, lastSimState.drainageBalance, allFiveTiers);
       actionCenter.render(lastSimState.rainfall.ews);
     }
 
@@ -192,6 +209,18 @@ async function initApp() {
       btn.addEventListener('click', () => {
         inputs.floodMsl.value = btn.getAttribute('data-msl-preset');
         updateMslOnly();
+      });
+    });
+
+    // ปุ่มเลือกเร็วทดสอบปริมาณฝน 5 ระดับ (TMD / ศภช.)
+    document.querySelectorAll('[data-rain-tier-mm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mm = btn.getAttribute('data-rain-tier-mm');
+        inputs.customRainToggle.checked = true;
+        inputs.customRain24h.disabled = false;
+        inputs.customRain24h.value = mm;
+        document.querySelectorAll('[data-rain-tier-mm]').forEach((b) => b.classList.toggle('active-preset', b === btn));
+        runSimulation();
       });
     });
 
@@ -231,6 +260,7 @@ async function initApp() {
       btn.addEventListener('click', () => {
         const tabId = btn.getAttribute('data-tab');
         document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+        document.getElementById('tab-river-drainage').style.display = tabId === 'river-drainage' ? 'block' : 'none';
         document.getElementById('tab-msl-inundation').style.display = tabId === 'msl-inundation' ? 'block' : 'none';
         document.getElementById('tab-risk-action').style.display = tabId === 'risk-action' ? 'block' : 'none';
         document.getElementById('tab-governance').style.display = tabId === 'governance' ? 'block' : 'none';

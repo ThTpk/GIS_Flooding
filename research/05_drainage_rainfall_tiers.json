@@ -1,0 +1,317 @@
+{
+  "metadata": {
+    "title": "โครงข่ายแม่น้ำ การระบายน้ำในพื้นที่ และพฤติกรรมการระบายน้ำตามระดับฝน อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง",
+    "version": "1.0.0",
+    "last_updated": "2026-12-06",
+    "prepared_by": "Agent 1 (Flood Research & Modeling Analyst)",
+    "data_transparency_notice": "ข้อมูลลุ่มน้ำระยอง (70 กม., พื้นที่สาขาคลองใหญ่ 1,630 ตร.กม.), อ่างเก็บน้ำหนองปลาไหล/คลองใหญ่/ดอกกราย และเกณฑ์ฝน 5 ระดับ TMD/ศภช. เป็นข้อมูลจริงที่มีแหล่งอ้างอิงตรวจสอบได้ ส่วนพารามิเตอร์หน้าตัดคลอง อัตราความจุระบาย และพื้นที่รับน้ำขังรายหมู่บ้านที่ติดป้าย is_demo_parameter=true เป็นค่าสาธิตตามวรรณกรรมจนกว่าจะมีการสำรวจ GNSS/RTK จริง"
+  },
+  "river_basin_chain": {
+    "main_basin_th": "ลุ่มน้ำชายฝั่งทะเลตะวันออก (Eastern Gulf Coast Basin)",
+    "sub_basin_th": "ลุ่มน้ำสาขาคลองใหญ่ (แม่น้ำระยอง)",
+    "sub_basin_area_sqkm": 1630.0,
+    "sub_basin_coverage": ["อ.ปลวกแดง", "อ.นิคมพัฒนา", "อ.บ้านค่าย", "อ.เมืองระยอง"],
+    "rayong_river_length_km": 70.0,
+    "source_note": "แผนป้องกันและบรรเทาสาธารณภัยจังหวัดระยอง (disaster.go.th), กรมชลประทาน (rid.go.th), และข้อมูลภูมิศาสตร์แม่น้ำระยอง",
+    "nodes": [
+      {
+        "order": 1,
+        "id": "tasit_headwaters",
+        "name_th": "ลำห้วยสาขาและรางระบายน้ำ ต.ตาสิทธิ์ (คลองกรำ / หนองค้างคาว / เนินเขาระฆัง)",
+        "type": "local_tributary",
+        "flow_behavior": "น้ำท่าจากที่ราบเชิงเขา ม.2 บ้านเขาระฆัง และพื้นที่ชุมชน–อุตสาหกรรม ม.1/ม.3/ม.4 ไหลรวมลงลำห้วยคลองกรำและลำรางสาธารณะ ผ่านจุดตัด ทล.3138, ทล.3574 และ รย.7086",
+        "is_demo_parameter": false,
+        "source": "ข้อมูลพื้นฐานตำบลตาสิทธิ์ และข้อมูลภูมิประเทศ อ.ปลวกแดง"
+      },
+      {
+        "order": 2,
+        "id": "khlong_pluak_daeng",
+        "name_th": "คลองปลวกแดงและลำน้ำสาขา",
+        "type": "district_canal",
+        "flow_behavior": "ลำน้ำสายหลักระดับอำเภอรับน้ำจากตำบลตาสิทธิ์และชุมชนปลวกแดง ไหลลงสู่ระบบคลองใหญ่และอ่างเก็บน้ำตอนล่าง",
+        "is_demo_parameter": false,
+        "source": "ข้อมูลทรัพยากรน้ำ อ.ปลวกแดง / กรมพัฒนาที่ดิน (lddservice.org)"
+      },
+      {
+        "order": 3,
+        "id": "reservoirs_pluak_daeng",
+        "name_th": "ระบบอ่างเก็บน้ำลุ่มน้ำคลองใหญ่–ปลวกแดง (หนองปลาไหล / คลองใหญ่ / ดอกกราย)",
+        "type": "reservoir_network",
+        "flow_behavior": "ทำหน้าที่กักเก็บและหน่วงน้ำต้นทุนภาคตะวันออก หากฝนตกหนักต่อเนื่องจนระดับน้ำเต็มเกณฑ์และล้น Spillway หรือต้องพร่องน้ำ จะส่งผลหนุนระดับน้ำท้ายน้ำ (Backwater Effect)",
+        "reservoirs": [
+          {
+            "id": "nong_pla_lai",
+            "name_th": "อ่างเก็บน้ำหนองปลาไหล",
+            "location": "ต.ละหาร (คาบเกี่ยว ต.ตาสิทธิ์) อ.ปลวกแดง จ.ระยอง",
+            "lat": 12.949444,
+            "lon": 101.262778,
+            "normal_storage_mcm": 163.75,
+            "temp_weir_storage_mcm": 187.62,
+            "max_storage_mcm": 205.85,
+            "catchment_area_sqkm": 408.0,
+            "water_surface_area_sqkm": 22.89,
+            "source": "กรมชลประทาน (rid.go.th) / ONWR"
+          },
+          {
+            "id": "khlong_yai",
+            "name_th": "อ่างเก็บน้ำคลองใหญ่",
+            "location": "ต.ละหาร อ.ปลวกแดง จ.ระยอง",
+            "lat": 12.96432,
+            "lon": 101.31324,
+            "normal_storage_mcm": 45.47,
+            "catchment_area_sqkm": 218.0,
+            "water_surface_area_sqkm": 12.0,
+            "source": "กรมชลประทาน (rid.go.th)"
+          },
+          {
+            "id": "dok_krai",
+            "name_th": "อ่างเก็บน้ำดอกกราย",
+            "location": "ม.6 ต.แม่น้ำคู้ อ.ปลวกแดง จ.ระยอง",
+            "lat": 12.896432,
+            "lon": 101.224761,
+            "normal_storage_mcm": 79.41,
+            "max_storage_mcm": 82.0,
+            "min_storage_mcm": 3.0,
+            "catchment_area_sqkm": 291.0,
+            "water_surface_area_sqkm": 12.0,
+            "spillway_capacity_cms": 340.0,
+            "source": "กรมชลประทาน (rid.go.th)"
+          }
+        ]
+      },
+      {
+        "order": 4,
+        "id": "khlong_yai_channel",
+        "name_th": "คลองใหญ่ (ช่วง อ.ปลวกแดง – อ.บ้านค่าย)",
+        "type": "main_river_upper",
+        "flow_behavior": "ต้นน้ำจากเขาเลี้ยงควาย อ.หนองใหญ่ จ.ชลบุรี (ห้วยท่าจาม) ไหลเข้าเขต อ.ปลวกแดง เป็นเส้นแบ่งเขต อ.ปลวกแดง–อ.บ้านค่าย และผ่าน อ.บ้านค่าย",
+        "is_demo_parameter": false,
+        "source": "ข้อมูลภูมิศาสตร์แม่น้ำระยอง (Wikipedia)"
+      },
+      {
+        "order": 5,
+        "id": "rayong_river_estuary",
+        "name_th": "แม่น้ำระยอง (อ.เมืองระยอง) → อ่าวไทย",
+        "type": "main_river_lower_and_outlet",
+        "total_length_km": 70.0,
+        "flow_behavior": "ลำน้ำช่วงล่างเข้าสู่เขต อ.เมืองระยอง เรียกว่าแม่น้ำระยอง ไหลผ่านตัวเมืองและพระเจดีย์กลางน้ำออกสู่อ่าวไทย",
+        "is_demo_parameter": false,
+        "source": "ข้อมูลภูมิศาสตร์แม่น้ำระยอง (Wikipedia / กระทรวงศึกษาธิการ)"
+      }
+    ]
+  },
+  "drainage_zones": [
+    {
+      "zone_id": "zone_m1_khlong_kram",
+      "moo": 1,
+      "name_th": "ม.1 บ้านคลองกรำ",
+      "receiving_water_th": "ลำห้วยคลองกรำ → คลองปลวกแดง → ระบบอ่างฯ หนองปลาไหล/คลองใหญ่",
+      "road_crossings": ["ซอยคลองกรำ", "ถนนเชื่อมต่อ ทล.3138"],
+      "bottlenecks_and_issues_th": [
+        "การขยายตัวของหมู่บ้านจัดสรรเพิ่มผิวทึบน้ำและน้ำท่าไหลเร็วขึ้น",
+        "ลำห้วยคลองกรำมีตะกอนและวัชพืชลดหน้าตัดการไหลในบางช่วง"
+      ],
+      "demo_hydraulics": {
+        "is_demo_parameter": true,
+        "area_sqkm": 4.2,
+        "composite_cn_amc2": 79,
+        "composite_c": 0.56,
+        "channel_capacity_qcap_cms": 13.8,
+        "pump_capacity_cms": 0.0,
+        "ponding_area_m2": 180000,
+        "base_detention_m3": 4500
+      }
+    },
+    {
+      "zone_id": "zone_m2_khao_rakhang",
+      "moo": 2,
+      "name_th": "ม.2 บ้านเขาระฆัง – อบต.ตาสิทธิ์ – ทล.3138",
+      "receiving_water_th": "รางระบายน้ำ ทล.3138 และลำน้ำสาขาตอนบน → คลองปลวกแดง",
+      "road_crossings": ["ทล.3138 (บ้านบึง–บ้านค่าย)", "ซอยเขาระฆัง 6, 12, 15"],
+      "bottlenecks_and_issues_th": [
+        "ท่อลอดถนน ทล.3138 บริเวณหน้า อบต.ตาสิทธิ์/ตลาดตาสิทธิ์ มีความเสี่ยงเกิดคอขวดและขยะอุดตัน",
+        "น้ำหลากจากพื้นที่ลาดเชิงเขาบริเวณป่าชุมชนเขาระฆังไหลลงสู่ที่ราบตอนล่าง"
+      ],
+      "demo_hydraulics": {
+        "is_demo_parameter": true,
+        "area_sqkm": 5.1,
+        "composite_cn_amc2": 76,
+        "composite_c": 0.52,
+        "channel_capacity_qcap_cms": 21.6,
+        "pump_capacity_cms": 0.5,
+        "ponding_area_m2": 160000,
+        "base_detention_m3": 5000
+      }
+    },
+    {
+      "zone_id": "zone_m3_nong_khang_khao",
+      "moo": 3,
+      "name_th": "ม.3 บ้านหนองค้างคาว (รอยต่อ ทต.จอมพลเจ้าพระยา & โซน EEC)",
+      "receiving_water_th": "หนองน้ำ/อ่างหนองค้างคาว และท่อระบายน้ำ รย.7086 / ทล.3574 → คลองปลวกแดง",
+      "road_crossings": ["ทางหลวงชนบท รย.7086", "ทล.3574 (สายบ้านค่าย–บ้านบึง)"],
+      "bottlenecks_and_issues_th": [
+        "พื้นที่คาบเกี่ยว ทต.จอมพลเจ้าพระยา และใกล้เขตนิคมอุตสาหกรรม (EEC) ทำให้สัดส่วนผิวทึบน้ำสูง (CN ~86)",
+        "จุดเชื่อมต่อท่อระบายน้ำระหว่างถนนชุมชนกับทางหลวงมีขนาดต่างระดับ เสี่ยงท่วมขังรอระบาย"
+      ],
+      "demo_hydraulics": {
+        "is_demo_parameter": true,
+        "area_sqkm": 3.8,
+        "composite_cn_amc2": 86,
+        "composite_c": 0.68,
+        "channel_capacity_qcap_cms": 11.4,
+        "pump_capacity_cms": 0.8,
+        "ponding_area_m2": 145000,
+        "base_detention_m3": 8000
+      }
+    },
+    {
+      "zone_id": "zone_m4_noen_samran",
+      "moo": 4,
+      "name_th": "ม.4 บ้านเนินสำราญ",
+      "receiving_water_th": "ลำห้วยสาขาบ้านเนินสำราญ → คลองปลวกแดง → อ่างฯ หนองปลาไหล / คลองใหญ่",
+      "road_crossings": ["ถนนชุมชนตลาดเนินสำราญ", "โครงข่ายเชื่อม ทล.3138"],
+      "bottlenecks_and_issues_th": [
+        "ชุมชนขนาดใหญ่ประชากรหนาแน่น น้ำระบายจากชุมชนและสวนเกษตรบรรจบกันในช่วงฝนหนัก",
+        "ได้รับผลกระทบหากระดับน้ำในคลองปลวกแดง/คลองใหญ่ตอนล่างหนุนสูง"
+      ],
+      "demo_hydraulics": {
+        "is_demo_parameter": true,
+        "area_sqkm": 4.9,
+        "composite_cn_amc2": 74,
+        "composite_c": 0.48,
+        "channel_capacity_qcap_cms": 16.5,
+        "pump_capacity_cms": 0.0,
+        "ponding_area_m2": 195000,
+        "base_detention_m3": 4000
+      }
+    }
+  ],
+  "rainfall_tiers": [
+    {
+      "tier": 1,
+      "id": "light_rain",
+      "name_th": "ฝนเล็กน้อย (Light Rain)",
+      "standard_source": "เกณฑ์ปริมาณน้ำฝนรายวัน กรมอุตุนิยมวิทยา (TMD)",
+      "rain_24h_min_mm": 0.1,
+      "rain_24h_max_mm": 10.0,
+      "representative_rain_mm": 6.0,
+      "color": "#22c55e",
+      "load_ratio_range": "< 0.20",
+      "drainage_status_th": "ปกติ (ระบายคล่อง)",
+      "runoff_behavior_th": "น้ำฝนส่วนใหญ่ซึมลงดินร่วนปนทรายและถูกกักเก็บเบื้องต้น (P <= Ia) เกิดน้ำท่าเฉพาะผิวถนน/หลังคา",
+      "estimated_drain_time_hr": "< 0.5 ชม.",
+      "demo_estimated_depth_cm": "0 ซม.",
+      "sao_action_th": "ติดตามสภาพอากาศตามปกติและทำความสะอาดตะแกรงรับน้ำตามแผนบำรุงรักษา"
+    },
+    {
+      "tier": 2,
+      "id": "moderate_rain",
+      "name_th": "ฝนปานกลาง (Moderate Rain)",
+      "standard_source": "เกณฑ์ปริมาณน้ำฝนรายวัน กรมอุตุนิยมวิทยา (TMD)",
+      "rain_24h_min_mm": 10.1,
+      "rain_24h_max_mm": 35.0,
+      "representative_rain_mm": 25.0,
+      "color": "#84cc16",
+      "load_ratio_range": "0.20 - 0.55",
+      "drainage_status_th": "ปกติ (ท่อและคลองรับน้ำได้)",
+      "runoff_behavior_th": "ดินเริ่มอิ่มตัวบางส่วน เขตชุมชน/โซน EEC เกิดน้ำท่าไหลลงรางระบายน้ำ พื้นที่เกษตร/ป่าชุมชนเขาระฆังยังดูดซับน้ำได้ดี",
+      "estimated_drain_time_hr": "0.5 - 2 ชม.",
+      "demo_estimated_depth_cm": "0 - 5 ซม. (เฉพาะแอ่งลุ่มถนน)",
+      "sao_action_th": "ตรวจสอบปากท่อและจุดระบายน้ำริม ทล.3138 และชุมชนจัดสรร ม.1, ม.3 ไม่ให้มีขยะอุดตัน"
+    },
+    {
+      "tier": 3,
+      "id": "heavy_rain",
+      "name_th": "ฝนหนัก (Heavy Rain)",
+      "standard_source": "เกณฑ์ปริมาณน้ำฝนรายวัน กรมอุตุนิยมวิทยา (TMD)",
+      "rain_24h_min_mm": 35.1,
+      "rain_24h_max_mm": 90.0,
+      "representative_rain_mm": 65.0,
+      "color": "#eab308",
+      "load_ratio_range": "0.55 - 0.95",
+      "drainage_status_th": "เฝ้าระวัง (ใกล้เต็มความจุท่อ/ลำราง)",
+      "runoff_behavior_th": "น้ำท่าผิวดินเพิ่มขึ้นเร็ว โดยเฉพาะโซนทึบน้ำสูง (ม.1, ม.3) ท่อริม ทล.3138 และ รย.7086 เริ่มเต็มความจุ หากท่ออุดตันจะเกิดน้ำเอ่อขังรอระบาย",
+      "estimated_drain_time_hr": "2 - 6 ชม.",
+      "demo_estimated_depth_cm": "10 - 25 ซม. (จุดคอขวด/ผิวจราจร)",
+      "sao_action_th": "ระดับ 1 เฝ้าระวัง: ตรวจเรดาร์ฝนและระดับน้ำอ่างฯ หนองปลาไหล–ดอกกราย–คลองใหญ่ เตรียมเครื่องสูบน้ำและทีม อปพร."
+    },
+    {
+      "tier": 4,
+      "id": "very_heavy_rain_alert",
+      "name_th": "ฝนหนักมาก / เกณฑ์เฝ้าระวัง ศภช. (Very Heavy Rain)",
+      "standard_source": "เกณฑ์ TMD (>=90.1 มม.) + เกณฑ์เฝ้าระวังน้ำท่วมฉับพลัน ศภช./ปภ. (>=90 มม.)",
+      "rain_24h_min_mm": 90.1,
+      "rain_24h_max_mm": 150.0,
+      "representative_rain_mm": 120.0,
+      "color": "#f97316",
+      "load_ratio_range": "0.95 - 1.40",
+      "drainage_status_th": "แจ้งเตือน / ท่อเต็มระบบ (Surcharge & Near-Bankfull)",
+      "runoff_behavior_th": "เกินอัตราซึมของดินร่วนปนทราย; น้ำป่า/น้ำหลากจากเนินเขาระฆัง (ม.2) ไหลสมทบกับน้ำชุมชนลงคลองกรำและคลองปลวกแดงพร้อมกัน ท่อระบายน้ำเข้าสู่ภาวะ Surcharge",
+      "estimated_drain_time_hr": "6 - 18 ชม.",
+      "demo_estimated_depth_cm": "25 - 50 ซม. (พื้นที่ลุ่มต่ำริมคลองและคอขวด)",
+      "sao_action_th": "ระดับ 2 แจ้งเตือน: เปิด กอปภ.อบต.ตาสิทธิ์ แจ้งเตือน ม.1–ม.4 ยกของขึ้นที่สูง เดินเครื่องสูบน้ำ และประสานโครงการชลประทานระยอง"
+    },
+    {
+      "tier": 5,
+      "id": "critical_extreme_storm",
+      "name_th": "ฝนวิกฤต / พายุรุนแรง (Extreme / Critical Storm)",
+      "standard_source": "เกณฑ์วิกฤต ศภช./ปภ. (>150 มม./24 ชม.) และเทียบเท่าฝนออกแบบรอบปี 10–100 ปี",
+      "rain_24h_min_mm": 150.1,
+      "rain_24h_max_mm": null,
+      "representative_rain_mm": 185.0,
+      "color": "#ef4444",
+      "load_ratio_range": "> 1.40",
+      "drainage_status_th": "วิกฤต (น้ำล้นตลิ่ง + น้ำหนุนปลายทาง)",
+      "runoff_behavior_th": "น้ำท่าล้นหน้าตัดคลองกรำ–คลองปลวกแดง ท่อลอด ทล.3138 ระบายไม่ทัน (Submerged Flow) และอาจมีน้ำหนุนจากคลองใหญ่หรือการระบายน้ำ/ล้น Spillway ของอ่างฯ ใกล้เคียง",
+      "estimated_drain_time_hr": "18 - 48+ ชม.",
+      "demo_estimated_depth_cm": "50 - 100+ ซม. (พื้นที่ลุ่มต่ำและริมคลอง)",
+      "sao_action_th": "ระดับ 3 วิกฤต: นายก อบต. สั่งอพยพกลุ่มเสี่ยงสู่ศูนย์พักพิง ประสาน ปภ. ส่งแจ้งเตือน Cell Broadcast (CBS) และบริหารจราจร ทล.3138 (1586/1784)"
+    }
+  ],
+  "drainage_balance_equations": {
+    "description": "สมการสมดุลน้ำท่วม–การระบายน้ำสำหรับคำนวณบนเว็บ GIS (Chow et al. 1988; Rossman/SWMM; USDA TR-55)",
+    "load_ratio": "L_R = Q_peak_in / Q_cap_effective",
+    "effective_capacity_cms": "Q_cap_effective = (1 - blockage_ratio) * Q_manning_effective + Q_pump_active",
+    "overflow_volume_m3": "V_overflow = Math.max(0, V_runoff_m3 - (Q_cap_effective * storm_duration_sec) - V_detention_m3)",
+    "average_flood_depth_m": "h_flood = V_overflow / ponding_area_m2",
+    "drain_time_hours": "T_drain_hr = V_overflow / (3600 * Q_drain_net_cms)"
+  },
+  "references": [
+    {
+      "id": "tmd_rainfall_criteria",
+      "title": "เกณฑ์ปริมาณน้ำฝนรายวัน (24 ชั่วโมง) กรมอุตุนิยมวิทยา",
+      "organization": "กรมอุตุนิยมวิทยา (TMD)",
+      "url": "https://www.tmd.go.th"
+    },
+    {
+      "id": "ndwc_thaiwater",
+      "title": "เกณฑ์เฝ้าระวังและแจ้งเตือนภัยอุทกภัย (90 มม. และ >150 มม./24 ชม.)",
+      "organization": "ศูนย์เตือนภัยพิบัติแห่งชาติ (ศภช.) / สสน.",
+      "url": "https://www.thaiwater.net"
+    },
+    {
+      "id": "rayong_river_wiki",
+      "title": "ข้อมูลภูมิศาสตร์แม่น้ำระยอง (คลองใหญ่ → แม่น้ำระยอง → อ่าวไทย ความยาว ~70 กม.)",
+      "organization": "Wikipedia (อ้างอิงภูมิศาสตร์ลุ่มน้ำชายฝั่งทะเลตะวันออก)",
+      "url": "https://th.wikipedia.org/wiki/%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87"
+    },
+    {
+      "id": "rid_rayong_reservoirs",
+      "title": "ข้อมูลอ่างเก็บน้ำหนองปลาไหล อ่างเก็บน้ำคลองใหญ่ และอ่างเก็บน้ำดอกกราย อ.ปลวกแดง จ.ระยอง",
+      "organization": "กรมชลประทาน (โครงการชลประทานระยอง สชป.9)",
+      "url": "https://www.rid.go.th"
+    },
+    {
+      "id": "ddpm_rayong_basin",
+      "title": "แผนป้องกันและบรรเทาสาธารณภัยจังหวัดระยอง (ลุ่มน้ำสาขาคลองใหญ่-แม่น้ำระยอง 1,630 ตร.กม.)",
+      "organization": "กรมป้องกันและบรรเทาสาธารณภัย (ปภ.)",
+      "url": "https://www.disaster.go.th"
+    },
+    {
+      "id": "doh_hdms",
+      "title": "ระบบบริหารจัดการภัยพิบัติกรมทางหลวง (HDMS) และทางหลวงหมายเลข 3138 / 3574",
+      "organization": "กรมทางหลวง",
+      "url": "https://hdms.doh.go.th"
+    }
+  ]
+}

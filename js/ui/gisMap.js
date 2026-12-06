@@ -124,17 +124,20 @@ function buildContourPolylines(field, fineRows, fineCols, lats, lngs, threshold,
 }
 
 export class TasitGisMap {
-  constructor(mapContainerEl, inspectorEl, coordsReadoutEl, tasitParams, demData, boundaryGeoJson, grid) {
+  constructor(mapContainerEl, inspectorEl, coordsReadoutEl, tasitParams, demData, boundaryGeoJson, waterwaysGeoJson, drainageData, grid) {
     this.container = mapContainerEl;
     this.inspectorEl = inspectorEl;
     this.coordsReadoutEl = coordsReadoutEl;
     this.tasitParams = tasitParams;
     this.demData = demData;
     this.boundaryGeoJson = boundaryGeoJson;
+    this.waterwaysGeoJson = waterwaysGeoJson;
+    this.drainageData = drainageData;
     this.grid = grid;
 
     this.layers = {
       boundary_tasit: true,
+      osm_waterways: true,
       dem_elevation_msl: true,
       inundation_msl: true,
       flood_risk_heatmap: false,
@@ -523,6 +526,47 @@ export class TasitGisMap {
         .addTo(this.overlayGroups.boundary_tasit);
     }
 
+    // 1.5 Layer: โครงข่ายแม่น้ำ ลำคลอง และแหล่งน้ำจริงจาก OpenStreetMap (57 features)
+    if (this.waterwaysGeoJson?.features) {
+      const catNames = {
+        river: 'แม่น้ำ / คลองสายหลัก',
+        canal: 'คลองระบายน้ำ',
+        stream: 'ลำห้วย / ลำรางสาขา',
+        dam: 'ฝาย / ทำนบ / สันเขื่อน',
+        reservoir: 'อ่างเก็บน้ำ',
+        basin: 'บ่อหน่วงน้ำ / สระเก็บน้ำ',
+        water: 'แหล่งน้ำผิวดิน'
+      };
+      L.geoJSON(this.waterwaysGeoJson, {
+        style: (feat) => {
+          const cat = feat.properties?.category;
+          if (cat === 'river') return { color: '#1d4ed8', weight: 3.5, opacity: 0.9 };
+          if (cat === 'canal') return { color: '#0284c7', weight: 2.5, opacity: 0.85 };
+          if (cat === 'stream') return { color: '#38bdf8', weight: 1.8, opacity: 0.8 };
+          if (cat === 'dam') return { color: '#d97706', weight: 4.0, opacity: 0.95 };
+          if (cat === 'reservoir') return { color: '#0369a1', weight: 1.6, fillColor: '#0284c7', fillOpacity: 0.34 };
+          return { color: '#0284c7', weight: 1.2, fillColor: '#38bdf8', fillOpacity: 0.28 };
+        },
+        onEachFeature: (feat, layer) => {
+          const p = feat.properties || {};
+          const title = p.name && p.name.trim() ? p.name : `${catNames[p.category] || p.category} (OSM)`;
+          layer.bindTooltip(`${title} [OSM]`, { sticky: true });
+          layer.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            this.inspectorEl.innerHTML = `
+              <div class="inspector-title">${title} <span class="badge-verified">ลำน้ำจริง OpenStreetMap</span></div>
+              <div class="inspector-meta">
+                <span>ประเภท: <strong>${catNames[p.category] || p.category}</strong></span>
+                <span>OSM ID: <strong>way/${p.osm_id}</strong></span>
+                <span>ในกรอบ ต.ตาสิทธิ์: <strong>${p.in_tasit_bbox ? 'ใช่' : 'พื้นที่ลุ่มน้ำเชื่อมต่อ'}</strong></span>
+              </div>
+              <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${p.source} (ดึงผ่าน Overpass API)</p>
+            `;
+          });
+        }
+      }).addTo(this.overlayGroups.osm_waterways);
+    }
+
     // 2. Layer: ความสูงพื้นที่จากระดับน้ำทะเล (Smooth Interpolated Raster + Contour Lines ทุก 10 ม.รทก.)
     if (!rc.staticDemUrl) {
       rc.staticDemUrl = this._buildRasterDataUrl((pIdx) => {
@@ -687,6 +731,39 @@ export class TasitGisMap {
         this._inspectVerifiedPoint(pt);
       });
       marker.addTo(targetGroup);
+    }
+
+    // เพิ่มจุดอ่างเก็บน้ำคลองใหญ่ (จาก drainage_rainfall_tiers.json: 45.47 MCM, 218 ตร.กม.) หากยังไม่อยู่ใน verified_points
+    const khlongYaiRes = this.drainageData?.river_basin_chain?.nodes
+      ?.find((n) => n.id === 'reservoirs_pluak_daeng')
+      ?.reservoirs?.find((r) => r.id === 'khlong_yai');
+    if (khlongYaiRes && !this.tasitParams.spatial_reference.verified_points.some((p) => p.id === 'khlong_yai_reservoir')) {
+      const m = L.circleMarker([khlongYaiRes.lat, khlongYaiRes.lon], {
+        radius: 8.5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#0369a1',
+        fillOpacity: 0.95
+      });
+      m.bindTooltip(`${khlongYaiRes.name_th} (${khlongYaiRes.normal_storage_mcm} MCM)`, {
+        permanent: true,
+        direction: 'top',
+        className: 'map-label-normal'
+      });
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        this.inspectorEl.innerHTML = `
+          <div class="inspector-title">${khlongYaiRes.name_th} <span class="badge-verified">พิกัดจริง กรมชลประทาน</span></div>
+          <div class="inspector-meta">
+            <span>พิกัด: <strong>${khlongYaiRes.lat.toFixed(5)}°N, ${khlongYaiRes.lon.toFixed(5)}°E</strong></span>
+            <span>ความจุปกติ (รนก.): <strong>${khlongYaiRes.normal_storage_mcm} ล้าน ลบ.ม.</strong></span>
+            <span>พื้นที่รับน้ำ: <strong>${khlongYaiRes.catchment_area_sqkm} ตร.กม.</strong></span>
+            <span>ผิวน้ำ: <strong>${khlongYaiRes.water_surface_area_sqkm} ตร.กม.</strong></span>
+          </div>
+          <p class="inspector-note">${khlongYaiRes.location} | <strong>แหล่งอ้างอิง:</strong> ${khlongYaiRes.source}</p>
+        `;
+      });
+      m.addTo(this.overlayGroups.reservoir_ref);
     }
   }
 }

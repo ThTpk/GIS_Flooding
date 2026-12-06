@@ -18,21 +18,24 @@ webapp/
 ├── css/
 │   └── styles.css               # ระบบออกแบบ UI (โทนทางการ/ศูนย์ปฏิบัติการน้ำ อบต.)
 ├── data/
-│   ├── tasit_parameters.json    # พารามิเตอร์จริง+สาธิตจาก ../research/03_tasit_area_parameters.json
-│   ├── tasit_dem_elevation.json # ความสูง DEM จริง 24x25 (Copernicus DEM GLO-90, 24–200 ม.รทก. / m MSL)
-│   ├── tasit_boundary.geojson   # แนวเขตจริง ต.ตาสิทธิ์ รหัส DOPA 210602 (GeoThai/boundaries & OpenGISData-Thailand 63.70 ตร.กม.)
-│   └── action_checklists.json   # กรอบปฏิบัติการ 3 ระยะและเกณฑ์ ศภช. จาก ../research/01_flood_management_framework.md
+│   ├── tasit_parameters.json       # พารามิเตอร์จริง+สาธิตจาก ../research/03_tasit_area_parameters.json
+│   ├── tasit_dem_elevation.json    # ความสูง DEM จริง 24x25 (Copernicus DEM GLO-90, 24–200 ม.รทก. / m MSL)
+│   ├── tasit_boundary.geojson      # แนวเขตจริง ต.ตาสิทธิ์ รหัส DOPA 210602 (GeoThai/boundaries & OpenGISData-Thailand 63.70 ตร.กม.)
+│   ├── tasit_waterways.geojson     # โครงข่ายแม่น้ำ ลำคลอง และอ่างฯ จริง 57 features (OpenStreetMap Overpass API)
+│   ├── drainage_rainfall_tiers.json # ห่วงโซ่แม่น้ำระยอง–คลองใหญ่, 4 โซนระบายน้ำ, เกณฑ์ฝน 5 ระดับ TMD/ศภช. จาก ../research/05_drainage_rainfall_tiers.json
+│   └── action_checklists.json      # กรอบปฏิบัติการ 3 ระยะและเกณฑ์ ศภช. จาก ../research/01_flood_management_framework.md
 └── js/
-    ├── main.js                  # ตัวควบคุมหลัก (5 Scenarios, Baseline Delta, Flood m MSL, Role Switcher)
+    ├── main.js                     # ตัวควบคุมหลัก (5 Scenarios, 5 Rainfall Tiers, Flood m MSL, Role Switcher)
     ├── models/
-    │   ├── hydrology.js         # SCS-CN (AMC I/II/III), Sherman IDF + EWS ศภช., Rational, Kirpich Tc, Trapezoidal Manning + Uncertainty
-    │   ├── ahpRisk.js           # GIS-MCDA/AHP 7 ปัจจัย (CR=0.01136) + FSI 5 ระดับ
-    │   ├── overland2d.js        # D8 Flow Direction, TWI = ln(As/tanβ), Bilinear Interpolation & Point-in-Polygon ขอบเขต ต.ตาสิทธิ์
-    │   └── inundationMsl.js     # ประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (H_flood - Z_ground, ตร.กม./%) ภายในขอบเขตจริง
+    │   ├── hydrology.js            # SCS-CN (AMC I/II/III), Sherman IDF + EWS ศภช., Rational, Kirpich Tc, Trapezoidal Manning + Uncertainty
+    │   ├── drainageModel.js        # สมดุลการระบายน้ำ 4 โซน & 5 ระดับฝน (Q_in, Q_cap_eff, L_R, V_overflow, h_flood, T_drain)
+    │   ├── ahpRisk.js              # GIS-MCDA/AHP 7 ปัจจัย (CR=0.01136) + FSI 5 ระดับ
+    │   ├── overland2d.js           # D8 Flow Direction, TWI = ln(As/tanβ), Bilinear Interpolation & Point-in-Polygon ขอบเขต ต.ตาสิทธิ์
+    │   └── inundationMsl.js        # ประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (H_flood - Z_ground, ตร.กม./%) ภายในขอบเขตจริง
     └── ui/
-        ├── gisMap.js            # Leaflet Map (OSM/Esri/OpenTopoMap), Polyline ขอบเขต, Smooth Clipped Raster (L.imageOverlay) + Marching Squares Contours (ไม่มี L.rectangle)
-        ├── simulationPanel.js   # แผงผลลัพธ์, ตารางประเมินระดับ ม.รทก., Hydrograph, Calibration Metrics, ผลผลิต 6 รายการ, อ้างอิงครบถ้วน
-        └── actionCenter.js      # ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ เชื่อมเกณฑ์ ศภช. อัตโนมัติ
+        ├── gisMap.js               # Leaflet Map (OSM/Esri/OpenTopoMap), Polyline ขอบเขต, OSM Waterways (57), Smooth Clipped Raster + Marching Squares Contours
+        ├── simulationPanel.js      # แผงผลลัพธ์, แท็บแม่น้ำ & ระบายน้ำ 5 ระดับฝน, ประเมิน ม.รทก., Hydrograph, ผลผลิต 6 รายการ, อ้างอิงครบถ้วน
+        └── actionCenter.js         # ศูนย์บริหารจัดการน้ำท่วม 3 ระยะ เชื่อมเกณฑ์ ศภช. อัตโนมัติ
 ```
 
 ### จุดเชื่อมต่อข้อมูล Phase 2 (Data Integration Contract)

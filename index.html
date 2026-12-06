@@ -23,7 +23,7 @@
   </header>
 
   <div id="data-status-banner" class="status-banner">
-    <strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐาน อบต.ตาสิทธิ์ (OpenStreetMap / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), 9 พิกัดอ้างอิงจริง, ความสูงพื้นที่จริง (Copernicus DEM GLO-90, 24–200 ม.รทก. แบบ Interpolated Raster + Contour), WMO ระยอง (1991–2020), ตาราง TR-55/Chow (1959) และเกณฑ์ ศภช. เป็นข้อมูลอ้างอิงจริง | ส่วนแนวคลองสังเขป ลุ่มน้ำย่อยสาธิต และสัมประสิทธิ์ IDF ทดลอง แสดงกำกับเป็น <span class="badge-demo">ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK</span>
+    <strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 57 เส้น (OpenStreetMap Overpass API), ห่วงโซ่แม่น้ำระยอง (~70 กม. / คลองใหญ่ 1,630 ตร.กม.), ความสูงจริง (Copernicus DEM GLO-90, 24–200 ม.รทก.), เกณฑ์ฝน 5 ระดับ TMD/ศภช. เป็นข้อมูลจริง | ส่วนหน้าตัดคลอง/ความจุรายโซนและ IDF ทดลอง แสดงกำกับเป็น <span class="badge-demo">ข้อมูลสาธิตจนกว่าจะสำรวจ GNSS/RTK</span>
   </div>
 
   <main class="workspace">
@@ -42,6 +42,18 @@
           <option value="S5_mitigation_integrated">S5: มาตรการผสมผสาน (SuDS/แก้มลิง/แก้คอขวด)</option>
         </select>
         <div id="scenario-desc" class="scenario-desc"></div>
+      </div>
+
+      <div class="control-group">
+        <label>ทดสอบปริมาณฝน 5 ระดับ (TMD / ศภช. 24 ชม.)</label>
+        <div class="preset-row" style="margin-bottom:4px;">
+          <button class="preset-btn" data-rain-tier-mm="5" type="button">5 มม. (เล็กน้อย)</button>
+          <button class="preset-btn" data-rain-tier-mm="25" type="button">25 มม. (ปานกลาง)</button>
+          <button class="preset-btn" data-rain-tier-mm="65" type="button">65 มม. (หนัก)</button>
+          <button class="preset-btn" data-rain-tier-mm="120" type="button">120 มม. (หนักมาก)</button>
+          <button class="preset-btn" data-rain-tier-mm="180" type="button">180 มม. (วิกฤต)</button>
+        </div>
+        <div class="citation-line">อ้างอิงเกณฑ์ฝนรายวัน: กรมอุตุนิยมวิทยา (tmd.go.th) &amp; ศภช./สสน. (thaiwater.net)</div>
       </div>
 
       <div class="control-group">
@@ -108,6 +120,7 @@
 
       <div id="ews-pill" class="ews-pill">ศภช.: กำลังประเมิน...</div>
       <div id="baseline-delta-bar" class="baseline-delta-bar">เทียบฐาน S1: -</div>
+      <div id="drainage-summary-bar" class="drainage-summary-bar">สมดุลระบายน้ำ: -</div>
 
       <div class="kpi-grid">
         <div class="kpi-card">
@@ -166,6 +179,7 @@
       <div class="map-toolbar">
         <div class="layer-toggles">
           <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
+          <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 57)</label>
           <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
           <label><input type="checkbox" data-layer="inundation_msl" checked /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
           <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
@@ -217,12 +231,17 @@
     <!-- คอลัมน์ขวา: ประเมินน้ำท่วม ม.รทก. / ความเสี่ยงหมู่บ้าน & ศูนย์จัดการ / อ้างอิง -->
     <section class="panel" aria-label="ผลประเมินระดับน้ำทะเลปานกลาง ศูนย์บริหารจัดการ และข้อมูลโครงการ">
       <div class="panel-tabs">
-        <button class="panel-tab active" data-tab="msl-inundation" type="button">ประเมินระดับ ม.รทก.</button>
-        <button class="panel-tab" data-tab="risk-action" type="button">AHP &amp; ศูนย์จัดการ</button>
-        <button class="panel-tab" data-tab="governance" type="button">แผนงาน &amp; อ้างอิง</button>
+        <button class="panel-tab active" data-tab="river-drainage" type="button">แม่น้ำ &amp; ระบายน้ำ</button>
+        <button class="panel-tab" data-tab="msl-inundation" type="button">ประเมิน ม.รทก.</button>
+        <button class="panel-tab" data-tab="risk-action" type="button">AHP &amp; จัดการ</button>
+        <button class="panel-tab" data-tab="governance" type="button">แผน &amp; อ้างอิง</button>
       </div>
 
-      <div id="tab-msl-inundation">
+      <div id="tab-river-drainage">
+        <div id="river-drainage-panel"></div>
+      </div>
+
+      <div id="tab-msl-inundation" style="display:none;">
         <div id="msl-assessment-panel"></div>
       </div>
 
