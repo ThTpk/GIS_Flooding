@@ -37,21 +37,39 @@ export function computeRainfallAndEws(tasitParams, simParams) {
     ? rpMatch.P_24hr_mm
     : ((idf.a * Math.pow(T, idf.m)) / Math.pow(1440 + idf.b, idf.n)) * 24;
 
+  const rainInputMode = simParams.rain_input_mode || 'idf_return_period';
   const hasCustom24h = Number(simParams.custom_rain_24h_mm) > 0;
-  const rain24hMm = hasCustom24h ? Number(simParams.custom_rain_24h_mm) : p24Base;
+  const hasCustomRate = rainInputMode === 'rate_duration' && Number(simParams.rain_rate_mmhr) >= 0;
 
-  // เมื่อผู้ใช้เลือกทดสอบฝน 24 ชม. (เช่น 5 ระดับ TMD/ศภช.) ให้ปรับความเข้มฝนและฝนรวมช่วงจำลองให้สอดคล้อง
   let intensityMmHr;
   let eventRainfallMm;
+  let rain24hMm;
+  let designUse;
+
   if (Number(simParams.custom_intensity_mmhr) > 0) {
     intensityMmHr = Number(simParams.custom_intensity_mmhr);
     eventRainfallMm = intensityMmHr * durationHr;
+    rain24hMm = hasCustom24h ? Number(simParams.custom_rain_24h_mm) : eventRainfallMm;
+    designUse = 'ความเข้มฝนกำหนดเอง';
   } else if (hasCustom24h) {
-    intensityMmHr = (rain24hMm * 0.42) / Math.pow(durationHr, 0.55);
-    eventRainfallMm = rain24hMm * Math.min(1, Math.pow(durationHr / 24, 0.25));
+    rain24hMm = Number(simParams.custom_rain_24h_mm);
+    intensityMmHr = rainInputMode === 'rate_duration'
+      ? rain24hMm / durationHr
+      : (rain24hMm * 0.42) / Math.pow(durationHr, 0.55);
+    eventRainfallMm = rainInputMode === 'rate_duration'
+      ? rain24hMm
+      : rain24hMm * Math.min(1, Math.pow(durationHr / 24, 0.25));
+    designUse = `ปริมาณฝน 24 ชม. กำหนดเอง (${rain24hMm.toFixed(0)} มม.)`;
+  } else if (hasCustomRate) {
+    intensityMmHr = clamp(Number(simParams.rain_rate_mmhr) || 0, 0, 200);
+    eventRainfallMm = intensityMmHr * durationHr;
+    rain24hMm = eventRainfallMm;
+    designUse = `จำลอง ฝน × เวลา (${intensityMmHr.toFixed(0)} มม./ชม. × ${durationHr.toFixed(1)} ชม. = ${eventRainfallMm.toFixed(1)} มม.)`;
   } else {
+    rain24hMm = p24Base;
     intensityMmHr = shermanI;
     eventRainfallMm = intensityMmHr * durationHr;
+    designUse = rpMatch?.design_use || 'เหตุการณ์จำลอง IDF';
   }
 
   const ewsLevels = tasitParams.rainfall_and_idf_rayong.ews_warning_thresholds.levels;
@@ -70,12 +88,13 @@ export function computeRainfallAndEws(tasitParams, simParams) {
   }
 
   return {
+    rainInputMode,
     returnPeriodYears: T,
     durationHr,
     intensityMmHr,
     eventRainfallMm,
     rain24hMm,
-    designUse: rpMatch?.design_use || 'เหตุการณ์จำลองกำหนดเอง',
+    designUse,
     ews,
     isDemoIdf: idf.is_demo_parameter
   };

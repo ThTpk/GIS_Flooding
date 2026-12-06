@@ -140,13 +140,13 @@ export class TasitGisMap {
       boundary_tasit: true,
       osm_waterways: true,
       canal_overflow_zones: true,
+      dynamic_rain_flood: true,
       dem_elevation_msl: true,
-      inundation_msl: true,
+      inundation_msl: false,
       flood_risk_heatmap: false,
       verified_points: true,
       reservoir_ref: true,
       canal_flow: false,
-      flood_risk_heatmap: false,
       land_use: false,
       twi_layer: false,
       ics_command_posts: true,
@@ -664,11 +664,18 @@ export class TasitGisMap {
       ? `<strong style="color:#1d4ed8">ท่วมลึก ${depthM.toFixed(1)} ม.</strong> (ที่ระดับ ${floodLevel.toFixed(1)} ม.รทก.)`
       : `<strong style="color:#16a34a">พ้นน้ำ +${(elevM - floodLevel).toFixed(1)} ม.</strong>`;
 
+    const dynDepthM = Math.max(0, bilinearSample(this.grid, lat, lng, (c) => Number(c.depthEstM) || 0));
+    const dynColor = dynDepthM >= 1.0 ? '#7e22ce' : (dynDepthM >= 0.6 ? '#dc2626' : (dynDepthM >= 0.3 ? '#ea580c' : (dynDepthM >= 0.1 ? '#0284c7' : '#16a34a')));
+    const dynStatus = dynDepthM >= 0.1
+      ? `<strong style="color:${dynColor}">ท่วม ~${(dynDepthM * 100).toFixed(0)} ซม. (${dynDepthM.toFixed(2)} ม.)</strong>`
+      : `<strong style="color:#16a34a">ไม่ท่วมขัง (${(dynDepthM * 100).toFixed(1)} ซม.)</strong>`;
+
     this.inspectorEl.innerHTML = `
       <div class="inspector-title">พิกัด ${lat.toFixed(5)}°N, ${lng.toFixed(5)}°E (${inside ? 'ในเขต ต.ตาสิทธิ์' : 'นอกเขต ต.ตาสิทธิ์'}) — ${village ? village.name : ''} <span class="badge-verified">Bilinear DEM จริง m MSL</span></div>
       <div class="inspector-meta">
+        <span>น้ำท่วมจำลอง (ฝน×เวลา): ${dynStatus}</span>
         <span>ความสูงพื้นที่: <strong>${elevM.toFixed(1)} ม.รทก. (m MSL)</strong></span>
-        <span>สถานะน้ำท่วม: ${mslStatus}</span>
+        <span>สถานะอ้างอิง ม.รทก.: ${mslStatus}</span>
         <span>ระยะห่างลำน้ำ: <strong>${cell.distToCanalM.toFixed(0)} ม.</strong> (D<sub>d</sub> = ${cell.drainageDensityKmSq.toFixed(2)} กม./ตร.กม.)</span>
         ${cell.isCanalOverflowArea ? `<span>น้ำล้นตลิ่ง (≤450 ม.): <strong style="color:#dc2626">+${(cell.overbankDepthM * 100).toFixed(0)} ซม.</strong></span>` : ''}
         <span>FSI (AHP): <strong>${fsiVal.toFixed(2)}</strong></span>
@@ -676,7 +683,7 @@ export class TasitGisMap {
         <span>TWI: <strong>${twiVal.toFixed(2)}</strong></span>
         <span>LULC (สาธิต): <strong>${lulcItem?.name_th || cell.lulcClass}</strong></span>
       </div>
-      <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${this.demData?._meta?.source || 'Copernicus DEM GLO-90'}, ลำน้ำ OSM 26 เส้น + สังเขป &amp; ขอบเขต GeoThai/boundaries (DOPA 210602)</p>
+      <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${this.demData?._meta?.source || 'Copernicus DEM GLO-90'}, ลำน้ำ OSM 26 เส้น + แบบจำลอง D8/SCS-CN/Manning (รอสอบเทียบภาคสนาม) &amp; ขอบเขต GeoThai/boundaries (DOPA 210602)</p>
     `;
   }
 
@@ -951,7 +958,46 @@ export class TasitGisMap {
         .addTo(this.overlayGroups.dem_elevation_msl);
     }
 
-    // 3. Layer: พื้นที่น้ำท่วมตามระดับ ม.รทก. (Smooth Flood Surface + แนวขอบน้ำท่วม Flood Shoreline)
+    // 3A. Layer: พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา) — Smooth Bilinear Raster + เส้นขอบความลึก >= 10 ซม.
+    const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
+    const dynMaxDepth = this.simState?.overlandMaxDepthM || 0;
+    if (dynMaxDepth >= 0.08) {
+      const dynFloodUrl = this._buildRasterDataUrl((pIdx) => {
+        const d = this._sampleBilinearOnPixel(pIdx, (c) => Number(c.depthEstM) || 0);
+        if (d < 0.08) return null;
+        const rgb = sampleColorRamp([
+          [0.08, [125, 211, 252]],
+          [0.10, [56, 189, 248]],
+          [0.30, [2, 132, 199]],
+          [0.60, [29, 78, 216]],
+          [1.00, [126, 34, 206]]
+        ], d);
+        const alpha = d < 0.10 ? Math.round(90 + ((d - 0.08) / 0.02) * 55) : Math.round(Math.min(205, 145 + d * 48));
+        return [rgb[0], rgb[1], rgb[2], alpha];
+      });
+      L.imageOverlay(dynFloodUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.dynamic_rain_flood);
+
+      const fDepth = new Float32Array(fRows * fCols);
+      for (let r = 0; r < fRows; r++) {
+        for (let c = 0; c < fCols; c++) {
+          fDepth[r * fCols + c] = bilinearSample(this.grid, fLats[r], fLngs[c], (cell) => Number(cell.depthEstM) || 0);
+        }
+      }
+      const dynShorelineSegs = buildContourPolylines(fDepth, fRows, fCols, fLats, fLngs, 0.10, this.grid.boundaryRings);
+      if (dynShorelineSegs.length > 0) {
+        L.polyline(dynShorelineSegs, {
+          pane: 'waterwayPane',
+          color: '#0369a1',
+          weight: 2.0,
+          opacity: 0.9,
+          dashArray: '4,3'
+        })
+          .bindTooltip('แนวขอบเขตน้ำท่วมจำลอง (ฝน × เวลา) ระดับลึก >= 10 ซม.', { sticky: true })
+          .addTo(this.overlayGroups.dynamic_rain_flood);
+      }
+    }
+
+    // 3B. Layer: พื้นที่น้ำท่วมตามระดับ ม.รทก. (Smooth Flood Surface + แนวขอบน้ำท่วม Flood Shoreline)
     const floodLevel = this.mslAssessment?.floodLevelMsl ?? 72;
     const floodUrl = this._buildRasterDataUrl((pIdx) => {
       const depth = floodLevel - rc.elevArr[pIdx];
@@ -966,7 +1012,6 @@ export class TasitGisMap {
     });
     L.imageOverlay(floodUrl, imageBounds, { interactive: false, pane: 'rasterPane' }).addTo(this.overlayGroups.inundation_msl);
 
-    const { fCols, fRows, fLats, fLngs, fDem } = rc.contourGrid;
     const shorelineSegs = buildContourPolylines(fDem, fRows, fCols, fLats, fLngs, floodLevel, this.grid.boundaryRings);
     if (shorelineSegs.length > 0) {
       L.polyline(shorelineSegs, {

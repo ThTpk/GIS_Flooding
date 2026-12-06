@@ -537,3 +537,160 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     </div>
   `;
 }
+
+/**
+ * เรนเดอร์แท็บแรก: จำลองน้ำท่วม 2D (ความเข้มฝน I × เวลาฝนตก t) พร้อมพื้นที่ได้รับผลกระทบและเมทริกซ์ 5×5
+ */
+export function renderRainDurationPanel(containerEl, simState, simParams) {
+  if (!containerEl || !simState) return;
+  const { rainfall, dynamicFloodSummary: sum, rainDurationMatrix: matrix } = simState;
+  if (!sum) return;
+
+  const isRateMode = (rainfall.rainInputMode || simParams?.rain_input_mode) === 'rate_duration';
+  const modeNote = isRateMode
+    ? `จำลองตรง: <strong>${rainfall.intensityMmHr.toFixed(0)} มม./ชม. × ${rainfall.durationHr.toFixed(1)} ชม. = ${rainfall.eventRainfallMm.toFixed(1)} มม.</strong>`
+    : `เทียบ IDF/กำหนดเอง: <strong>${rainfall.intensityMmHr.toFixed(1)} มม./ชม. × ${rainfall.durationHr.toFixed(1)} ชม. = ${rainfall.eventRainfallMm.toFixed(1)} มม.</strong>`;
+
+  const zoomBtn = (lat, lon, label) =>
+    `<button type="button" class="focus-water-btn" data-zoom-lat="${lat}" data-zoom-lon="${lon}" data-zoom-label="${label}">🔍 ซูมดูบริเวณนี้</button>`;
+
+  const villageRows = (sum.villages || []).map((v) => {
+    const col = v.severity === 'severe' ? '#dc2626' : (v.severity === 'high' ? '#ea580c' : (v.severity === 'watch' ? '#ca8a04' : '#16a34a'));
+    return `
+      <div class="sim-area-row">
+        <div>
+          <strong>${v.name_th}</strong>
+          <div class="muted" style="font-size:0.69rem;">
+            ลึกสุด <strong style="color:${col}">${(v.maxDepthEstM * 100).toFixed(0)} ซม.</strong> | ท่วม ≥10 ซม.: ${v.area10cmKm2.toFixed(2)} ตร.กม. (${v.floodedSharePct.toFixed(0)}%) — ${v.status}
+          </div>
+        </div>
+        ${zoomBtn(v.lat, v.lon, v.name_th)}
+      </div>
+    `;
+  }).join('');
+
+  const canalListToShow = sum.overflowingCanals.length > 0
+    ? sum.overflowingCanals
+    : sum.watchCanals.slice(0, 4);
+  const canalRows = canalListToShow.length > 0
+    ? canalListToShow.map((c) => `
+      <div class="sim-area-row">
+        <div>
+          <strong style="color:${c.loadStatus.color}">${c.name_th.split(' (')[0]}</strong>
+          <div class="muted" style="font-size:0.69rem;">
+            ภาระน้ำ ${c.loadPct.toFixed(0)}% (${c.loadStatus.short_th}) | ล้นสะสม ${(c.overflowVolumeM3 / 1000).toFixed(1)} พัน ลบ.ม.
+          </div>
+        </div>
+        ${zoomBtn(c.lat, c.lon, c.name_th)}
+      </div>
+    `).join('')
+    : '<div class="muted" style="font-size:0.74rem;padding:4px 2px;">ไม่มีคลองสายใดล้นตลิ่งหรือเข้าใกล้ระดับวิกฤตในสถานการณ์นี้</div>';
+
+  const roadRows = (sum.roads || []).map((r) => {
+    const cm = r.modeledDepthM * 100;
+    const col = cm >= 60 ? '#dc2626' : (cm >= 30 ? '#ea580c' : (cm >= 10 ? '#0284c7' : '#16a34a'));
+    return `
+      <div class="sim-area-row">
+        <div>
+          <strong>${r.name_th}</strong>
+          <div class="muted" style="font-size:0.69rem;">
+            ระดับแบบจำลอง <strong style="color:${col}">${cm.toFixed(0)} ซม.</strong> — ${r.status}
+          </div>
+        </div>
+        ${zoomBtn(r.lat, r.lon, r.name_th)}
+      </div>
+    `;
+  }).join('');
+
+  let matrixHtml = '<div class="muted" style="font-size:0.73rem;">กำลังคำนวณเมทริกซ์ 5×5...</div>';
+  if (matrix?.intensities && matrix?.durations) {
+    const durHeaders = matrix.durations.map((d) => `<th>${d} ชม.</th>`).join('');
+    const curI = Math.round(Number(rainfall.intensityMmHr) || 0);
+    const curT = Number(rainfall.durationHr) || 0;
+    const bodyRows = matrix.intensities.map((I) => {
+      const tds = matrix.durations.map((t) => {
+        const cell = matrix.cells.find((c) => c.intensityMmHr === I && c.durationHr === t);
+        if (!cell) return '<td>-</td>';
+        const isActive = Math.abs(curI - I) <= 1 && Math.abs(curT - t) < 0.1;
+        return `
+          <td>
+            <button
+              type="button"
+              class="matrix-cell-btn sev-${cell.severity} ${isActive ? 'is-active-cell' : ''}"
+              data-matrix-rate="${I}"
+              data-matrix-dur="${t}"
+              title="คลิกจำลอง ${I} มม./ชม. × ${t} ชม. (ฝนรวม ${cell.eventRainfallMm.toFixed(0)} มม. | ลึกสุด ${(cell.maxDepthM * 100).toFixed(0)} ซม.)"
+            >${cell.area10cmKm2.toFixed(1)}<br><span style="font-weight:400;font-size:0.63rem;">${cell.eventRainfallMm.toFixed(0)}มม.</span></button>
+          </td>
+        `;
+      }).join('');
+      return `<tr><th>${I}</th>${tds}</tr>`;
+    }).join('');
+
+    matrixHtml = `
+      <table class="matrix-grid-table" aria-label="เมทริกซ์ความเข้มฝนคูณเวลา">
+        <thead><tr><th>I \\ t</th>${durHeaders}</tr></thead>
+        <tbody>${bodyRows}</tbody>
+      </table>
+      <div class="citation-line" style="margin-top:4px;">ค่าในช่อง = พื้นที่ท่วม ≥10 ซม. (ตร.กม.) และฝนรวม P (มม.) — คลิกช่องใดก็ได้เพื่อจำลองทันที</div>
+    `;
+  }
+
+  const maxLocBtn = sum.maxDepthLoc && sum.maxDepthM >= 0.1
+    ? zoomBtn(sum.maxDepthLoc.lat, sum.maxDepthLoc.lon, 'จุดคาดการณ์น้ำลึกสุด')
+    : '';
+
+  containerEl.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+      <strong style="font-size:0.86rem;">ผลจำลองน้ำท่วม 2D (ฝน × เวลา)</strong>
+      <span class="badge-demo">แบบจำลอง D8 + Volume-Spread เบื้องต้น (รอสอบเทียบภาคสนาม/GISTDA)</span>
+    </div>
+    <div class="citation-line" style="margin-bottom:6px;color:#0f172a;">${modeNote} | ความชื้นดิน ${simParams?.amc_mode || 'AMC_II'}</div>
+
+    <div class="sim-summary-grid">
+      <div class="sim-stat-card">
+        <div class="sim-stat-lbl">พื้นที่ท่วมลึก ≥ 10 ซม.</div>
+        <div class="sim-stat-val">${sum.area10cmKm2.toFixed(2)} ตร.กม.</div>
+        <div class="sim-stat-sub">${sum.area10cmPct.toFixed(1)}% ของเขต อบต. (${sum.refAreaKm2.toFixed(2)} ตร.กม.)</div>
+      </div>
+      <div class="sim-stat-card">
+        <div class="sim-stat-lbl">พื้นที่ท่วมลึก ≥ 30 ซม.</div>
+        <div class="sim-stat-val">${sum.area30cmKm2.toFixed(2)} ตร.กม.</div>
+        <div class="sim-stat-sub">${sum.area30cmPct.toFixed(1)}% | &gt;60 ซม.: ${sum.area60cmKm2.toFixed(2)} ตร.กม.</div>
+      </div>
+      <div class="sim-stat-card">
+        <div class="sim-stat-lbl">ความลึกสูงสุด / เฉลี่ย</div>
+        <div class="sim-stat-val">${(sum.maxDepthM * 100).toFixed(0)} ซม. <span style="font-size:0.74rem;font-weight:600;">(${sum.maxDepthM.toFixed(2)} ม.)</span></div>
+        <div class="sim-stat-sub" style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <span>เฉลี่ยจุดท่วม ${(sum.avgFloodedDepthM * 100).toFixed(0)} ซม.</span>
+          ${maxLocBtn}
+        </div>
+      </div>
+      <div class="sim-stat-card">
+        <div class="sim-stat-lbl">คลองล้นตลิ่ง (&gt;100% ความจุ)</div>
+        <div class="sim-stat-val" style="color:${sum.overflowingCanals.length > 0 ? '#dc2626' : '#16a34a'}">${sum.overflowingCanals.length} / ${simState.canalCapacities?.canals?.length || 8} คลอง</div>
+        <div class="sim-stat-sub">เฝ้าระวัง 80–100%: ${sum.watchCanals.length} คลอง</div>
+      </div>
+    </div>
+
+    <div class="sim-section-box">
+      <div class="sim-section-title"><span>1. รายหมู่บ้าน (ม.1–ม.4)</span></div>
+      ${villageRows}
+    </div>
+
+    <div class="sim-section-box">
+      <div class="sim-section-title"><span>2. คลองล้นตลิ่ง / เฝ้าระวัง</span></div>
+      ${canalRows}
+    </div>
+
+    <div class="sim-section-box">
+      <div class="sim-section-title"><span>3. สายทางหลัก 5 จุด (เทียบแบบจำลอง)</span></div>
+      ${roadRows}
+    </div>
+
+    <div class="sim-section-box">
+      <div class="sim-section-title"><span>4. เมทริกซ์ 5×5: ความเข้มฝน I (มม./ชม.) × เวลา t (ชม.)</span></div>
+      ${matrixHtml}
+    </div>
+  `;
+}

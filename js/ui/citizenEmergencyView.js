@@ -19,34 +19,44 @@ function escapeHtml(str) {
 
 function getVillageCitizenStatus(vSpec, simState, mslAssessment, escalation) {
   const vSummary = simState?.ahp?.villageSummaries?.find((v) => v.id === vSpec.id);
+  const dynVillage = simState?.dynamicFloodSummary?.villages?.find((v) => v.id === vSpec.id);
+  const dynMaxM = dynVillage?.maxDepthEstM ?? 0;
+  const dynAreaKm2 = dynVillage?.area10cmKm2 ?? 0;
   const mslItem = mslAssessment?.verifiedAssessment?.find((a) => a.id === vSpec.id);
   const fsi = vSummary?.fsiScore ?? 2.5;
   const isMslFlooded = Boolean(mslItem?.isFlooded);
 
-  if ((isMslFlooded && mslItem.depthM >= 1.0) || escalation.finalLevel >= 3 && fsi >= 3.8) {
+  if ((isMslFlooded && mslItem.depthM >= 1.0) || dynMaxM >= 0.60 || (escalation.finalLevel >= 3 && fsi >= 3.8)) {
+    const depthHint = dynMaxM >= 0.60
+      ? `แบบจำลอง ฝน×เวลา คาดการณ์น้ำท่วมลึกสูงสุด ~${(dynMaxM * 100).toFixed(0)} ซม. (พื้นที่ท่วม ≥10 ซม. ~${dynAreaKm2.toFixed(1)} ตร.กม.)`
+      : (isMslFlooded
+        ? `พื้นดินต่ำกว่า/ใกล้ระดับน้ำอ้างอิง (${vSpec.dem_ref_msl} ม.รทก.) คาดการณ์ท่วมลึก ~${mslItem.depthM.toFixed(1)} ม.`
+        : 'คลองใกล้เคียงล้นตลิ่งวิกฤต เตรียมพร้อมอพยพตามประกาศ อบต.ตาสิทธิ์');
     return {
       label_th: 'อพยพด่วน / เตรียมย้ายขึ้นที่สูง',
       color: '#dc2626',
       bg: '#fee2e2',
-      note_th: isMslFlooded
-        ? `พื้นดินต่ำกว่า/ใกล้ระดับน้ำอ้างอิง (${vSpec.dem_ref_msl} ม.รทก.) คาดการณ์ท่วมลึก ~${mslItem.depthM.toFixed(1)} ม. โปรดย้ายสิ่งของและกลุ่มเปราะบางขึ้นที่สูงทันที`
-        : 'คลองใกล้เคียงล้นตลิ่งวิกฤต เตรียมพร้อมอพยพตามประกาศ อบต.ตาสิทธิ์'
+      note_th: `${depthHint} โปรดย้ายสิ่งของและกลุ่มเปราะบางขึ้นที่สูงทันที`
     };
   }
-  if (isMslFlooded || escalation.finalLevel >= 2 || fsi >= 3.3) {
+  if (isMslFlooded || dynMaxM >= 0.30 || escalation.finalLevel >= 2 || fsi >= 3.3) {
     return {
       label_th: 'เตรียมยกของขึ้นที่สูง',
       color: '#ea580c',
       bg: '#ffedd5',
-      note_th: `ระดับน้ำ/ฝนอยู่ในเกณฑ์แจ้งเตือน ยกเครื่องใช้ไฟฟ้าและของมีค่าขึ้นที่สูง ระวังถนน ${vSpec.main_roads.join(', ')}`
+      note_th: dynMaxM >= 0.30
+        ? `แบบจำลอง ฝน×เวลา คาดการณ์น้ำท่วมขัง ~${(dynMaxM * 100).toFixed(0)} ซม. ยกเครื่องใช้ไฟฟ้าขึ้นที่สูงและระวังถนน ${vSpec.main_roads.join(', ')}`
+        : `ระดับน้ำ/ฝนอยู่ในเกณฑ์แจ้งเตือน ยกเครื่องใช้ไฟฟ้าและของมีค่าขึ้นที่สูง ระวังถนน ${vSpec.main_roads.join(', ')}`
     };
   }
-  if (escalation.finalLevel === 1 || fsi >= 2.7) {
+  if (dynMaxM >= 0.10 || escalation.finalLevel === 1 || fsi >= 2.7) {
     return {
       label_th: 'เฝ้าระวังใกล้ชิด',
       color: '#ca8a04',
       bg: '#fef9c3',
-      note_th: 'ติดตามข่าวสารจาก อบต.ตาสิทธิ์ และตรวจทางระบายน้ำหน้าบ้านให้เปิดโล่ง'
+      note_th: dynMaxM >= 0.10
+        ? `อาจมีน้ำขังผิวดินบางจุด ~${(dynMaxM * 100).toFixed(0)} ซม. ติดตามข่าวสารจาก อบต.ตาสิทธิ์ และเปิดทางระบายน้ำหน้าบ้าน`
+        : 'ติดตามข่าวสารจาก อบต.ตาสิทธิ์ และตรวจทางระบายน้ำหน้าบ้านให้เปิดโล่ง'
     };
   }
   return {

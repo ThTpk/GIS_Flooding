@@ -4,7 +4,12 @@
  */
 
 import { computeRainfallAndEws, evaluateBasinHydrology } from './models/hydrology.js';
-import { buildSpatialGrid, runOverland2dSimulation } from './models/overland2d.js';
+import {
+  buildSpatialGrid,
+  runOverland2dSimulation,
+  summarizeDynamicFloodAreas,
+  evaluateIntensityDurationMatrix
+} from './models/overland2d.js';
 import { computeAhpFloodRisk } from './models/ahpRisk.js';
 import { assessInundationByMsl } from './models/inundationMsl.js';
 import { evaluateDrainageBalance, evaluateAllFiveRainfallTiers } from './models/drainageModel.js';
@@ -21,7 +26,8 @@ import {
   renderGovernancePanel,
   renderVerifiedPointsSources,
   renderMslAssessmentPanel,
-  renderRiverAndDrainagePanel
+  renderRiverAndDrainagePanel,
+  renderRainDurationPanel
 } from './ui/simulationPanel.js';
 import {
   renderAepBadgeHint,
@@ -47,18 +53,20 @@ function evaluateScenario(
   canalModelData,
   canalCondition = 'silted',
   waterwaysGeoJson = null,
-  mutateGrid = false
+  mutateGrid = false,
+  icsSpecData = null
 ) {
   const rainfall = computeRainfallAndEws(tasitParams, simParams);
   const basin = evaluateBasinHydrology(tasitParams, simParams, rainfall);
-  const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams, demData, boundaryGeoJson, waterwaysGeoJson);
+  const targetGrid = mutateGrid ? grid : buildSpatialGrid(tasitParams, demData, boundaryGeoJson, waterwaysGeoJson, canalModelData);
   const canalCapacities = evaluateCanalCapacities(
     canalModelData,
     rainfall.rain24hMm,
     simParams,
     canalCondition
   );
-  runOverland2dSimulation(targetGrid, simParams, rainfall, canalCapacities);
+  const overlandRes = runOverland2dSimulation(targetGrid, simParams, rainfall, canalCapacities);
+  const dynamicFloodSummary = summarizeDynamicFloodAreas(targetGrid, tasitParams, canalCapacities, icsSpecData);
   const ahp = computeAhpFloodRisk(targetGrid, tasitParams, basin, simParams, rainfall, canalCapacities);
   const drainageBalance = evaluateDrainageBalance(
     drainageData,
@@ -67,7 +75,15 @@ function evaluateScenario(
     rainfall.eventRainfallMm,
     simParams
   );
-  return { rainfall, basin, ahp, drainageBalance, canalCapacities };
+  return {
+    rainfall,
+    basin,
+    ahp,
+    drainageBalance,
+    canalCapacities,
+    overlandMaxDepthM: overlandRes.maxDepthM,
+    dynamicFloodSummary
+  };
 }
 
 async function initApp() {
@@ -85,7 +101,7 @@ async function initApp() {
       loadJson('./data/ics_system_spec.json')
     ]);
 
-    const grid = buildSpatialGrid(tasitParams, demData, boundaryGeoJson, waterwaysGeoJson);
+    const grid = buildSpatialGrid(tasitParams, demData, boundaryGeoJson, waterwaysGeoJson, canalModelData);
     const gisMap = new TasitGisMap(
       document.getElementById('gis-map'),
       document.getElementById('feature-inspector'),
@@ -113,10 +129,12 @@ async function initApp() {
       custom_rain_24h_mm: 0
     };
     let canalCondition = 'silted';
-    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, boundaryGeoJson, drainageData, canalModelData, 'clean', waterwaysGeoJson, false);
+    const baselineState = evaluateScenario(grid, tasitParams, baselineParams, demData, boundaryGeoJson, drainageData, canalModelData, 'clean', waterwaysGeoJson, false, specData);
 
     const inputs = {
       scenarioMode: document.getElementById('input-scenario-mode'),
+      rainInputMode: document.getElementById('input-rain-input-mode'),
+      rainRateMmHr: document.getElementById('input-rain-rate'),
       returnPeriod: document.getElementById('input-return-period'),
       customRainToggle: document.getElementById('input-custom-rain-toggle'),
       customRain24h: document.getElementById('input-custom-rain-24h'),
@@ -133,6 +151,10 @@ async function initApp() {
 
     const scenarioDescEl = document.getElementById('scenario-desc');
     const valueLabels = {
+      rainRate: document.getElementById('val-rain-rate'),
+      rainEqPill: document.getElementById('rain-equation-pill'),
+      rateControlsBox: document.getElementById('rate-duration-controls'),
+      idfControlsBox: document.getElementById('idf-mode-controls'),
       duration: document.getElementById('val-duration'),
       blockage: document.getElementById('val-blockage'),
       manningsMult: document.getElementById('val-mannings-mult'),
@@ -163,6 +185,7 @@ async function initApp() {
 
     const mslPanelEl = document.getElementById('msl-assessment-panel');
     const riverDrainagePanelEl = document.getElementById('river-drainage-panel');
+    const rainDurationPanelEl = document.getElementById('rain-duration-panel');
     const icsStripEl = document.getElementById('ics-escalation-strip');
     const icsCommandPanelEl = document.getElementById('ics-command-panel');
     const citizenPanelEl = document.getElementById('citizen-emergency-panel');
@@ -267,14 +290,28 @@ async function initApp() {
       computeAndRenderIcs(true);
     }
 
+    function syncRainModeUi() {
+      const isRateMode = inputs.rainInputMode.value === 'rate_duration';
+      if (valueLabels.rateControlsBox) valueLabels.rateControlsBox.style.display = isRateMode ? 'block' : 'none';
+      if (valueLabels.idfControlsBox) valueLabels.idfControlsBox.style.display = isRateMode ? 'none' : 'block';
+    }
+
     function runSimulation() {
+      syncRainModeUi();
       const selectedSc = tasitParams.scenarios_6_1.find((s) => s.id === inputs.scenarioMode.value);
       const pumpMultVal = Number(inputs.pumpMult.value);
+      const rainInputMode = inputs.rainInputMode.value || 'rate_duration';
+      const rainRateVal = Number(inputs.rainRateMmHr.value);
+      const durationVal = Number(inputs.durationHr.value);
+      const isCustom24hActive = rainInputMode !== 'rate_duration' && inputs.customRainToggle.checked;
+
       const simParams = {
+        rain_input_mode: rainInputMode,
+        rain_rate_mmhr: rainRateVal,
         return_period_years: Number(inputs.returnPeriod.value),
-        custom_rain_24h_mm: inputs.customRainToggle.checked ? Number(inputs.customRain24h.value) : 0,
+        custom_rain_24h_mm: isCustom24hActive ? Number(inputs.customRain24h.value) : 0,
         custom_intensity_mmhr: 0,
-        rainfall_duration_hr: Number(inputs.durationHr.value),
+        rainfall_duration_hr: durationVal,
         pipe_blockage_ratio: Number(inputs.blockageRatioPct.value) / 100,
         mannings_n_multiplier: Number(inputs.manningsMult.value),
         tailwater_offset_m: Number(inputs.tailwaterOffset.value),
@@ -287,7 +324,12 @@ async function initApp() {
         detention_volume_m3: Number(inputs.detentionM3.value)
       };
 
-      valueLabels.duration.textContent = `${simParams.rainfall_duration_hr} ชม.`;
+      if (valueLabels.rainRate) valueLabels.rainRate.textContent = `${rainRateVal} มม./ชม.`;
+      if (valueLabels.rainEqPill) {
+        const pTotal = rainRateVal * durationVal;
+        valueLabels.rainEqPill.textContent = `P = ${rainRateVal.toFixed(0)} มม./ชม. × ${durationVal.toFixed(1)} ชม. = ${pTotal.toFixed(1)} มม.`;
+      }
+      valueLabels.duration.textContent = `${durationVal.toFixed(1)} ชม.`;
       valueLabels.blockage.textContent = `${Math.round(simParams.pipe_blockage_ratio * 100)}%`;
       valueLabels.manningsMult.textContent = `${simParams.mannings_n_multiplier.toFixed(2)}x`;
       valueLabels.tailwater.textContent = `+${simParams.tailwater_offset_m.toFixed(1)} ม.`;
@@ -295,13 +337,22 @@ async function initApp() {
       valueLabels.suds.textContent = `-${simParams.suds_cn_reduction} CN`;
       valueLabels.detention.textContent = `${(simParams.detention_volume_m3 / 1000).toFixed(0)} พัน ลบ.ม.`;
 
-      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, canalModelData, canalCondition, waterwaysGeoJson, true);
+      document.querySelectorAll('[data-rain-rate-mmhr]').forEach((b) => {
+        b.classList.toggle('active-preset', Number(b.getAttribute('data-rain-rate-mmhr')) === rainRateVal && rainInputMode === 'rate_duration');
+      });
+      document.querySelectorAll('[data-rain-dur-hr]').forEach((b) => {
+        b.classList.toggle('active-preset', Number(b.getAttribute('data-rain-dur-hr')) === durationVal);
+      });
+
+      lastSimState = evaluateScenario(grid, tasitParams, simParams, demData, boundaryGeoJson, drainageData, canalModelData, canalCondition, waterwaysGeoJson, true, specData);
+      lastSimState.rainDurationMatrix = evaluateIntensityDurationMatrix(grid, tasitParams, simParams, canalModelData, canalCondition);
       const floodLevelMsl = Number(inputs.floodMsl.value);
       valueLabels.floodMsl.textContent = `${floodLevelMsl.toFixed(1)} ม.รทก. (m MSL)`;
       lastMslAssessment = assessInundationByMsl(grid, tasitParams, demData, boundaryGeoJson, floodLevelMsl);
       const allFiveTiers = evaluateAllFiveRainfallTiers(drainageData, simParams);
 
       renderSimulationOutputs(outputEls, lastSimState, baselineState, tasitParams);
+      renderRainDurationPanel(rainDurationPanelEl, lastSimState, simParams);
       renderMslAssessmentPanel(mslPanelEl, lastMslAssessment, demData);
       renderRiverAndDrainagePanel(
         riverDrainagePanelEl,
@@ -333,6 +384,7 @@ async function initApp() {
     document.querySelectorAll('[data-rain-tier-mm]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mm = btn.getAttribute('data-rain-tier-mm');
+        inputs.rainInputMode.value = 'idf_return_period';
         inputs.customRainToggle.checked = true;
         inputs.customRain24h.disabled = false;
         inputs.customRain24h.value = mm;
@@ -340,6 +392,51 @@ async function initApp() {
         runSimulation();
       });
     });
+
+    // ปุ่ม Preset ความเข้มฝน (มม./ชม.) และระยะเวลาฝนตก (ชม.)
+    document.querySelectorAll('[data-rain-rate-mmhr]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        inputs.rainInputMode.value = 'rate_duration';
+        inputs.customRainToggle.checked = false;
+        inputs.rainRateMmHr.value = btn.getAttribute('data-rain-rate-mmhr');
+        runSimulation();
+      });
+    });
+
+    document.querySelectorAll('[data-rain-dur-hr]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        inputs.durationHr.value = btn.getAttribute('data-rain-dur-hr');
+        runSimulation();
+      });
+    });
+
+    if (rainDurationPanelEl) {
+      rainDurationPanelEl.addEventListener('click', (e) => {
+        const matBtn = e.target.closest('[data-matrix-rate][data-matrix-dur]');
+        if (matBtn) {
+          inputs.rainInputMode.value = 'rate_duration';
+          inputs.customRainToggle.checked = false;
+          inputs.rainRateMmHr.value = matBtn.getAttribute('data-matrix-rate');
+          inputs.durationHr.value = matBtn.getAttribute('data-matrix-dur');
+          runSimulation();
+          return;
+        }
+        const zoomBtn = e.target.closest('[data-zoom-lat][data-zoom-lon]');
+        if (zoomBtn) {
+          const lat = Number(zoomBtn.getAttribute('data-zoom-lat'));
+          const lon = Number(zoomBtn.getAttribute('data-zoom-lon'));
+          const label = zoomBtn.getAttribute('data-zoom-label') || 'พื้นที่ได้รับผลกระทบ';
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            if (!gisMap.layers.dynamic_rain_flood) {
+              gisMap.setLayerVisible('dynamic_rain_flood', true);
+              const dynCb = document.querySelector('input[data-layer="dynamic_rain_flood"]');
+              if (dynCb) dynCb.checked = true;
+            }
+            gisMap.focusCoordinates(lat, lon, 15, label);
+          }
+        }
+      });
+    }
 
     Object.entries(inputs).forEach(([key, el]) => {
       if (key === 'scenarioMode' || key === 'floodMsl') return;
@@ -415,6 +512,7 @@ async function initApp() {
 
     function switchRightTab(tabId) {
       document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === tabId));
+      document.getElementById('tab-rain-duration').style.display = tabId === 'rain-duration' ? 'block' : 'none';
       document.getElementById('tab-river-drainage').style.display = tabId === 'river-drainage' ? 'block' : 'none';
       document.getElementById('tab-ics-command').style.display = tabId === 'ics-command' ? 'block' : 'none';
       document.getElementById('tab-msl-inundation').style.display = tabId === 'msl-inundation' ? 'block' : 'none';
@@ -422,7 +520,7 @@ async function initApp() {
       document.getElementById('tab-governance').style.display = tabId === 'governance' ? 'block' : 'none';
     }
 
-    let lastOfficialTab = 'river-drainage';
+    let lastOfficialTab = 'rain-duration';
     document.querySelectorAll('[data-role]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const role = btn.getAttribute('data-role');

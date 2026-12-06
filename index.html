@@ -63,27 +63,58 @@
       </div>
 
       <div class="control-group">
-        <label for="input-return-period">คาบอุบัติซ้ำฝน (Sherman IDF — สถานี Z.4/Z.15)</label>
-        <select id="input-return-period">
-          <option value="2">2 ปี (โอกาส 50%/ปี | ฝน 24 ชม. ~128 มม.)</option>
-          <option value="5">5 ปี (โอกาส 20%/ปี | ฝน 24 ชม. ~151 มม.)</option>
-          <option value="10">10 ปี (โอกาส 10%/ปี | ฝน 24 ชม. ~171 มม.)</option>
-          <option value="25" selected>25 ปี (โอกาส 4%/ปี | ฝน 24 ชม. ~201.7 มม.)</option>
-          <option value="50">50 ปี (โอกาส 2%/ปี | ฝน 24 ชม. ~228.5 มม.)</option>
-          <option value="100">100 ปี (โอกาส 1%/ปี | ฝน 24 ชม. ~258.9 มม.)</option>
+        <label for="input-rain-input-mode">โหมดกำหนดสถานการณ์ฝน</label>
+        <select id="input-rain-input-mode">
+          <option value="rate_duration" selected>ปริมาณฝน × เวลา (P = I × t)</option>
+          <option value="idf_return_period">IDF ตามรอบปีเกิดซ้ำ (Sherman Z.4/Z.15)</option>
         </select>
-        <div id="aep-hint-line" class="citation-line" style="color:#0369a1;"></div>
-        <div class="citation-line">รูปสมการ IDF: กรมชลประทาน (สถานี Z.4/Z.15 อ.ปลวกแดง); สัมประสิทธิ์เป็นค่าสาธิตภาคตะวันออก | การแจกแจง Gumbel: Araveeporn (2024), KMUTNB</div>
-        <div class="inline-check tech-only">
-          <input id="input-custom-rain-toggle" type="checkbox" />
-          <label for="input-custom-rain-toggle" style="margin:0;font-weight:400;">กำหนดฝน 24 ชม. เอง (เทียบเกณฑ์ ศภช. 90 / &gt;150 มม.)</label>
+      </div>
+
+      <div id="rate-duration-controls" class="rain-rate-box">
+        <div class="control-group" style="margin-bottom:6px;">
+          <label for="input-rain-rate">ความเข้มฝน (Intensity, I) <span id="val-rain-rate">35 มม./ชม.</span></label>
+          <input id="input-rain-rate" type="range" min="5" max="120" step="5" value="35" />
+          <div class="preset-row" style="margin-top:4px;">
+            <button class="preset-btn" data-rain-rate-mmhr="10" type="button">10 มม./ชม. (เบา)</button>
+            <button class="preset-btn" data-rain-rate-mmhr="25" type="button">25 มม./ชม. (ปานกลาง)</button>
+            <button class="preset-btn active-preset" data-rain-rate-mmhr="50" type="button">50 มม./ชม. (หนัก)</button>
+            <button class="preset-btn" data-rain-rate-mmhr="80" type="button">80 มม./ชม. (วิกฤต)</button>
+          </div>
         </div>
-        <input id="input-custom-rain-24h" class="tech-only" type="number" min="10" max="400" value="95" disabled style="margin-top:4px;" />
+        <div id="rain-equation-pill" class="eq-pill">P = 35 มม./ชม. × 3.0 ชม. = 105.0 มม.</div>
+      </div>
+
+      <div id="idf-mode-controls" style="display:none;">
+        <div class="control-group">
+          <label for="input-return-period">คาบอุบัติซ้ำฝน (Sherman IDF — สถานี Z.4/Z.15)</label>
+          <select id="input-return-period">
+            <option value="2">2 ปี (โอกาส 50%/ปี | ฝน 24 ชม. ~128 มม.)</option>
+            <option value="5">5 ปี (โอกาส 20%/ปี | ฝน 24 ชม. ~151 มม.)</option>
+            <option value="10">10 ปี (โอกาส 10%/ปี | ฝน 24 ชม. ~171 มม.)</option>
+            <option value="25" selected>25 ปี (โอกาส 4%/ปี | ฝน 24 ชม. ~201.7 มม.)</option>
+            <option value="50">50 ปี (โอกาส 2%/ปี | ฝน 24 ชม. ~228.5 มม.)</option>
+            <option value="100">100 ปี (โอกาส 1%/ปี | ฝน 24 ชม. ~258.9 มม.)</option>
+          </select>
+          <div id="aep-hint-line" class="citation-line" style="color:#0369a1;"></div>
+          <div class="citation-line">รูปสมการ IDF: กรมชลประทาน (สถานี Z.4/Z.15 อ.ปลวกแดง); สัมประสิทธิ์เป็นค่าสาธิตภาคตะวันออก | การแจกแจง Gumbel: Araveeporn (2024), KMUTNB</div>
+          <div class="inline-check tech-only">
+            <input id="input-custom-rain-toggle" type="checkbox" />
+            <label for="input-custom-rain-toggle" style="margin:0;font-weight:400;">กำหนดฝน 24 ชม. เอง (เทียบเกณฑ์ ศภช. 90 / &gt;150 มม.)</label>
+          </div>
+          <input id="input-custom-rain-24h" class="tech-only" type="number" min="10" max="400" value="95" disabled style="margin-top:4px;" />
+        </div>
       </div>
 
       <div class="control-group">
-        <label for="input-duration">ช่วงเวลาฝนตกหนัก <span id="val-duration">3 ชม.</span></label>
-        <input id="input-duration" type="range" min="1" max="24" step="0.5" value="3" />
+        <label for="input-duration">ระยะเวลาฝนตก (Duration, t) <span id="val-duration">3.0 ชม.</span></label>
+        <input id="input-duration" type="range" min="0.5" max="24" step="0.5" value="3" />
+        <div class="preset-row" style="margin-top:4px;">
+          <button class="preset-btn" data-rain-dur-hr="1" type="button">1 ชม.</button>
+          <button class="preset-btn" data-rain-dur-hr="2" type="button">2 ชม.</button>
+          <button class="preset-btn" data-rain-dur-hr="3" type="button">3 ชม.</button>
+          <button class="preset-btn" data-rain-dur-hr="6" type="button">6 ชม.</button>
+          <button class="preset-btn" data-rain-dur-hr="12" type="button">12 ชม.</button>
+        </div>
       </div>
 
       <div class="control-group">
@@ -188,8 +219,9 @@
           <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
           <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 79)</label>
           <label><input type="checkbox" data-layer="canal_overflow_zones" checked /> จุดเสี่ยงคลองล้นตลิ่ง (ตามปริมาณฝน)</label>
+          <label><input type="checkbox" data-layer="dynamic_rain_flood" checked /> พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา)</label>
           <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
-          <label><input type="checkbox" data-layer="inundation_msl" checked /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
+          <label><input type="checkbox" data-layer="inundation_msl" /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
           <label><input type="checkbox" data-layer="verified_points" checked /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
           <label><input type="checkbox" data-layer="reservoir_ref" checked /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
           <label><input type="checkbox" data-layer="canal_flow" /> แนวคลองสังเขป (ภูไทร/ปลวกแดง/กรำ/หินลอย) + ทล.3138/D8</label>
@@ -229,6 +261,7 @@
           <span><i class="dot" style="background:#b91c1c"></i>&gt;140</span>
           <span>|</span>
           <span><i class="dot" style="background:#7e22ce"></i>ขอบเขต ต.ตาสิทธิ์</span>
+          <span><i class="dot" style="background:#0284c7"></i>น้ำท่วม ฝน×เวลา (10ซม.–1ม.+)</span>
           <span><i class="dot" style="background:#1d4ed8"></i>น้ำท่วม + ขอบน้ำ (m MSL)</span>
           <span>| จุดล้นคลอง:</span>
           <span><i class="dot" style="background:#16a34a"></i>&lt;80%</span>
@@ -250,14 +283,19 @@
     <!-- คอลัมน์ขวา: ประเมินน้ำท่วม ม.รทก. / ความเสี่ยงหมู่บ้าน & ศูนย์จัดการ / อ้างอิง -->
     <section class="panel panel-side" aria-label="ผลประเมินระดับน้ำทะเลปานกลาง ศูนย์บริหารจัดการ และข้อมูลโครงการ">
       <div class="panel-tabs tech-only">
-        <button class="panel-tab active" data-tab="river-drainage" type="button">แม่น้ำ &amp; ระบายน้ำ</button>
+        <button class="panel-tab active" data-tab="rain-duration" type="button">จำลอง ฝน×เวลา</button>
+        <button class="panel-tab" data-tab="river-drainage" type="button">แม่น้ำ &amp; ระบายน้ำ</button>
         <button class="panel-tab" data-tab="ics-command" type="button">บัญชาการ ICS</button>
         <button class="panel-tab" data-tab="msl-inundation" type="button">ประเมิน ม.รทก.</button>
         <button class="panel-tab" data-tab="risk-action" type="button">AHP &amp; จัดการ</button>
         <button class="panel-tab" data-tab="governance" type="button">แผน &amp; อ้างอิง</button>
       </div>
 
-      <div id="tab-river-drainage">
+      <div id="tab-rain-duration">
+        <div id="rain-duration-panel"></div>
+      </div>
+
+      <div id="tab-river-drainage" style="display:none;">
         <div id="river-drainage-panel"></div>
       </div>
 

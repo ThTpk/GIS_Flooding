@@ -118,7 +118,7 @@ function computeCriticalRain24h(qBankfullCms, areaKm2, tEffHr, cn2, sudsRed, amc
 /**
  * ประเมินสถานะ 1 คลอง ณ ปริมาณฝน 24 ชม. ที่กำหนด
  */
-function evaluateSingleCanalAtRain(canal, rain24hMm, simParams, canalCondition, manningClean, manningSilted) {
+function evaluateSingleCanalAtRain(canal, rain24hMm, simParams, canalCondition, manningClean, manningSilted, useDurationBuildup = false) {
   const hydro = canal.hydrology_params;
   const sudsRed = clamp(Number(simParams.suds_cn_reduction) || 0, 0, 25);
   const amcMode = simParams.amc_mode || 'AMC_II';
@@ -126,11 +126,18 @@ function evaluateSingleCanalAtRain(canal, rain24hMm, simParams, canalCondition, 
   const activeManning = canalCondition === 'silted' ? manningSilted : manningClean;
   const scs = computeScsCnRunoff(rain24hMm, hydro.cn_amc2, sudsRed, amcMode);
   const runoffVolumeM3 = (scs.runoffMm / 1000) * (hydro.subcatchment_area_km2 * 1e6);
-  const qInCms = runoffVolumeM3 / (3600 * hydro.effective_peak_duration_hr);
+
+  // เชื่อมโยงเวลาฝนตกจริง (t) กับ Tc ของคลอง: buildup = min(1, t / Tc_hr) เพื่อสะท้อนการสะสมมวลน้ำตามเวลาที่ฝนตก
+  const tcHr = clamp((canal.computed_hydraulics?.tc_kirpich_min || (hydro.effective_peak_duration_hr * 60)) / 60, 0.5, 8.0);
+  const stormDurationHr = clamp(Number(simParams.rainfall_duration_hr) || hydro.effective_peak_duration_hr, 0.5, 24);
+  const buildup = useDurationBuildup ? clamp(stormDurationHr / tcHr, 0.15, 1.0) : 1.0;
+  const routingDurationHr = useDurationBuildup ? Math.max(hydro.effective_peak_duration_hr, stormDurationHr * 0.75) : hydro.effective_peak_duration_hr;
+
+  const qInCms = (runoffVolumeM3 / (3600 * hydro.effective_peak_duration_hr)) * buildup;
 
   const loadRatio = qInCms / Math.max(0.1, activeManning.qBankfullEff);
   const loadStatus = classifyCanalLoadRatio(loadRatio);
-  const overflowVolumeM3 = Math.max(0, (qInCms - activeManning.qBankfullEff) * 3600 * hydro.effective_peak_duration_hr);
+  const overflowVolumeM3 = Math.max(0, (qInCms - activeManning.qBankfullEff) * 3600 * routingDurationHr);
 
   const critActive = computeCriticalRain24h(
     activeManning.qBankfullEff,
@@ -217,13 +224,15 @@ export function evaluateCanalCapacities(canalModelData, rain24hMm, simParams = {
   const safeRain = Math.max(0, Number(rain24hMm) || 0);
   const condition = canalCondition === 'clean' ? 'clean' : 'silted';
 
+  const useDurationBuildup = simParams.rain_input_mode === 'rate_duration' && Number(simParams.rainfall_duration_hr) > 0;
+
   const canalResults = canals.map((canal) => {
     const manningClean = computeCanalManningCapacity(canal, simParams, 'clean');
     const manningSilted = computeCanalManningCapacity(canal, simParams, 'silted');
-    const current = evaluateSingleCanalAtRain(canal, safeRain, simParams, condition, manningClean, manningSilted);
+    const current = evaluateSingleCanalAtRain(canal, safeRain, simParams, condition, manningClean, manningSilted, useDurationBuildup);
 
     const matrixByRain = MATRIX_RAINFALL_LEVELS_MM.map((pMm) => {
-      const evalAtP = evaluateSingleCanalAtRain(canal, pMm, simParams, condition, manningClean, manningSilted);
+      const evalAtP = evaluateSingleCanalAtRain(canal, pMm, simParams, condition, manningClean, manningSilted, false);
       return {
         rain24hMm: pMm,
         qInCms: evalAtP.qInCms,
