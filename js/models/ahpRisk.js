@@ -69,11 +69,13 @@ export function classifyFsi(fsiScore, fsiClasses) {
 
 /**
  * คำนวณ Flood Susceptibility Index (FSI = sum(w_i * R_i), ช่วง 1.0–5.0)
+ * รวมแรงกดดันน้ำล้นตลิ่งตามแนว polyline ของคลองที่ล้นจริง (distToCanalM <= 450 ม.)
  */
-export function computeAhpFloodRisk(grid, tasitParams, basinHydro, simParams, rainfall) {
+export function computeAhpFloodRisk(grid, tasitParams, basinHydro, simParams, rainfall, canalCapacities = null) {
   const ahp = tasitParams.ahp_model;
   const weightMap = Object.fromEntries(ahp.factors.map((f) => [f.id, f.weight]));
   const fsiClasses = ahp.fsi_classification;
+  const canalById = new Map((canalCapacities?.canals || []).map((c) => [c.id, c]));
 
   // ปรับเพิ่มคะแนนความเสี่ยงพลวัตเมื่อท่อตัน/น้ำล้นตลิ่ง/ท้ายน้ำสูง หรือลดลงเมื่อใช้ SuDS/แก้มลิง
   const blockage = clamp(Number(simParams.pipe_blockage_ratio) || 0, 0, 0.85);
@@ -101,7 +103,19 @@ export function computeAhpFloodRisk(grid, tasitParams, basinHydro, simParams, ra
       weightMap.rainfall * rRain +
       weightMap.soil_hsg * rHsg;
 
-    const dynamicFsi = clamp(baseFsi + hydraulicStress, 1.0, 5.0);
+    let canalOverflowStress = 0;
+    const canalObj = cell.nearestCanalModelId ? canalById.get(cell.nearestCanalModelId) : null;
+    if (canalObj && cell.distToCanalM <= 450) {
+      if (canalObj.loadRatio > 1.0) {
+        const proxFactor = clamp(1 - (cell.distToCanalM / 450) * 0.65, 0.35, 1.0);
+        canalOverflowStress = clamp((canalObj.loadRatio - 1.0) * 0.45 * proxFactor, 0.08, 0.85);
+      } else if (canalObj.loadRatio >= 0.80) {
+        canalOverflowStress = clamp(0.12 * (1 - cell.distToCanalM / 450), 0.02, 0.12);
+      }
+    }
+    cell.canalOverflowStress = canalOverflowStress;
+
+    const dynamicFsi = clamp(baseFsi + hydraulicStress + canalOverflowStress, 1.0, 5.0);
     cell.fsiScore = dynamicFsi;
     cell.fsiClass = classifyFsi(dynamicFsi, fsiClasses);
   }

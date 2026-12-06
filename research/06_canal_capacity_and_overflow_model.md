@@ -43,6 +43,11 @@
    $$P_{\text{crit, 24h}} = I_a + \frac{Q_{r,\text{crit}} + \sqrt{Q_{r,\text{crit}}^2 + 4 \cdot Q_{r,\text{crit}} \cdot S_{CN}}}{2} \quad (\text{mm/24hr})$$
 4. **การจำลองที่ปริมาณฝน $P \in \{10, 35, 65, 90, 120, 150\}\text{ mm/24hr}$:**
    $$Q_{\text{in}}(P) = \frac{Q_r(P) \cdot A_{\text{sub}} \cdot 1000}{3600 \cdot T_{\text{eff}}}, \qquad L_R = \frac{Q_{\text{in}}(P)}{Q_{\text{bankfull}}}, \qquad V_{\text{overflow}} = \max\left(0,\; (Q_{\text{in}}(P) - Q_{\text{bankfull}}) \cdot 3600 \cdot T_{\text{eff}}\right)$$
+5. **การนำเส้นโครงข่ายคลองจริง (OSM Waterway Polylines) เข้าร่วมประเมินเชิงพื้นที่ 2D และ AHP:**
+   * ใช้เส้น `LineString` จาก `tasit_waterways_osm.geojson` เฉพาะหมวดลำน้ำจริง (`category` $\in \{\text{river}, \text{canal}, \text{stream}\}$ จำนวน 26 เส้น ไม่รวม `dam` 13 เส้น) ผสานกับแนวคลองสังเขปสำหรับคลองที่ไม่มีเส้นเดี่ยวใน OSM
+   * **ระยะห่างจากลำน้ำ ($d_{\text{canal}}$):** คำนวณระยะตั้งฉากสั้นที่สุดจากศูนย์กลางเซลล์กริดถึงทุก Segment ของทั้ง 26 เส้น OSM + เส้นสังเขป เพื่อส่งเข้าปัจจัย AHP (`distance_from_river`, น้ำหนัก `0.2562`) และการหน่วงน้ำใกล้คลอง
+   * **ความหนาแน่นทางน้ำเชิงพื้นที่ ($D_d$):** คำนวณจากความยาวรวมของเส้นลำน้ำที่ผ่านรัศมี $R = 1\text{ km}$ รอบเซลล์: $D_d = \dfrac{\sum L_{\text{within }R}}{\pi R^2}\;(\text{km}/\text{km}^2)$ สำหรับปัจจัย AHP (`drainage_density`, น้ำหนัก `0.0895`)
+   * **การกระจายน้ำล้นตลิ่งตามแนวเส้นคลองจริง (Polyline Overbank Coupling):** จับคู่แต่ละเซลล์เข้ากับคลองจำลองที่ใกล้ที่สุด (ผ่าน `osm_id` หรือ `canal_model_id`) เมื่อคลองนั้นเกิดน้ำล้น ($L_R > 1.0$) ให้กระจายความลึกน้ำล้นและเพิ่มแรงกดดันความเสี่ยงพลวัตเฉพาะพื้นที่รอบแนวเส้นคลองที่ล้นจริง ($d_{\text{canal}} \le 450\text{ m}$)
 
 ---
 

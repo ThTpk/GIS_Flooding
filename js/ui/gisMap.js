@@ -642,12 +642,14 @@ export class TasitGisMap {
       <div class="inspector-meta">
         <span>ความสูงพื้นที่: <strong>${elevM.toFixed(1)} ม.รทก. (m MSL)</strong></span>
         <span>สถานะน้ำท่วม: ${mslStatus}</span>
+        <span>ระยะห่างลำน้ำ: <strong>${cell.distToCanalM.toFixed(0)} ม.</strong> (D<sub>d</sub> = ${cell.drainageDensityKmSq.toFixed(2)} กม./ตร.กม.)</span>
+        ${cell.isCanalOverflowArea ? `<span>น้ำล้นตลิ่ง (≤450 ม.): <strong style="color:#dc2626">+${(cell.overbankDepthM * 100).toFixed(0)} ซม.</strong></span>` : ''}
         <span>FSI (AHP): <strong>${fsiVal.toFixed(2)}</strong></span>
         <span>ความลาดชัน: <strong>${slopePct.toFixed(2)}%</strong></span>
         <span>TWI: <strong>${twiVal.toFixed(2)}</strong></span>
         <span>LULC (สาธิต): <strong>${lulcItem?.name_th || cell.lulcClass}</strong></span>
       </div>
-      <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${this.demData?._meta?.source || 'Copernicus DEM GLO-90'} &amp; ขอบเขต GeoThai/boundaries (DOPA 210602)</p>
+      <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> ${this.demData?._meta?.source || 'Copernicus DEM GLO-90'}, ลำน้ำ OSM 26 เส้น + สังเขป &amp; ขอบเขต GeoThai/boundaries (DOPA 210602)</p>
     `;
   }
 
