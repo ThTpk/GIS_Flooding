@@ -3,7 +3,7 @@
  * ตัวควบคุมหน้าหลัก index.html: แผนที่ภูมิประเทศ & ลำน้ำ (เปิดเริ่มต้น 3 ชั้น) + ศูนย์บัญชาการ ICS + AHP หมู่บ้าน + โหมดประชาชน
  */
 
-import { loadJson, loadCoreMapDatasets } from './models/dataLoader.js?v=20261207b';
+import { loadJson, loadCoreMapDatasets } from './models/dataLoader.js?v=20261207c';
 import { computeRainfallAndEws, evaluateBasinHydrology } from './models/hydrology.js';
 import { buildSpatialGrid, runOverland2dSimulation, summarizeDynamicFloodAreas } from './models/overland2d.js';
 import { computeAhpFloodRisk } from './models/ahpRisk.js';
@@ -15,12 +15,12 @@ import {
   saveIcsOpsState,
   resetIcsOpsState
 } from './models/icsEscalation.js';
-import { TasitGisMap } from './ui/gisMap.js?v=20261207b';
+import { TasitGisMap } from './ui/gisMap.js?v=20261207c';
 import {
   renderVillageRiskCards,
   renderGovernancePanel,
   renderVerifiedPointsSources
-} from './ui/simulationPanel.js?v=20261207b';
+} from './ui/simulationPanel.js?v=20261207c';
 import {
   renderIcsEscalationStrip,
   renderIcsCommandPanel

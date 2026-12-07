@@ -432,7 +432,7 @@ export function renderRiverAndDrainagePanel(
       <h3>3. ตารางเปรียบเทียบพฤติกรรมการระบายน้ำครบ 5 ระดับฝน (TMD + ศภช.)</h3>
       <div class="citation-line" style="margin-bottom:4px;">แถวไฮไลต์คือระดับฝนที่กำลังจำลองอยู่ | อ้างอิง: <a href="https://www.tmd.go.th" target="_blank" rel="noopener noreferrer">tmd.go.th</a>, <a href="https://www.thaiwater.net" target="_blank" rel="noopener noreferrer">thaiwater.net</a>, <a href="https://www.disaster.go.th" target="_blank" rel="noopener noreferrer">disaster.go.th</a></div>
       <table class="gantt-table">
-        <thead><tr><th>ระดับฝน (24 ชม.)</th><th>Load Ratio</th><th>น้ำล้นรวม</th><th>ระบายแห้ง</th><th>แนวทางปฏิบัติ อบต.ตาสิทธิ์</th></tr></thead>
+        <thead><tr><th>ระดับฝน (24 ชม.)</th><th>Load Ratio</th><th>น้ำล้นรวม</th><th>ระบายแห้ง</th><th>แนวทางปฏิบัติพื้นที่ ต.ตาสิทธิ์</th></tr></thead>
         <tbody>${tiersRows}</tbody>
       </table>
     </div>
@@ -475,7 +475,7 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     'ศูนย์เตือนภัยพิบัติแห่งชาติ (ศภช.) และสถาบันสารสนเทศทรัพยากรน้ำ (สสน.). เกณฑ์ฝนสะสม 24 ชม. (90 / >150 มม.) และระบบ CBS — <a href="https://www.thaiwater.net" target="_blank" rel="noopener noreferrer">https://www.thaiwater.net</a>',
     'กรมชลประทาน (โครงการชลประทานระยอง) / ONWR / อบจ.ระยอง. ข้อมูลอ่างเก็บน้ำหนองปลาไหล และอ่างเก็บน้ำดอกกราย — <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">https://www.rid.go.th</a>',
     'กรมทางหลวง. ระบบบริหารจัดการภัยพิบัติกรมทางหลวง (HDMS) และทางหลวงหมายเลข 3138 — <a href="https://hdms.doh.go.th" target="_blank" rel="noopener noreferrer">https://hdms.doh.go.th</a>',
-    'ฐานข้อมูลพิกัดสถานที่ราชการและชุมชนท้องถิ่น: yellowpages.co.th (อบต.ตาสิทธิ์), watthaifinder.com (วัดคลองกรำ ม.1), noplink.com (ม.2, ม.4), moph.go.th / healthserv.net (รพ.สต.หนองค้างคาว ม.3), Wikipedia (ทต.จอมพลเจ้าพระยา), และ rayongtouristpolice.com (สถิติประชากร ต.ตาสิทธิ์ ~10,116 คน).',
+    'ฐานข้อมูลพิกัดสถานที่ราชการและชุมชนท้องถิ่น: yellowpages.co.th (ศูนย์ประสานงาน ต.ตาสิทธิ์), watthaifinder.com (วัดคลองกรำ ม.1), noplink.com (ม.2, ม.4), moph.go.th / healthserv.net (รพ.สต.หนองค้างคาว ม.3), Wikipedia (ทต.จอมพลเจ้าพระยา), และ rayongtouristpolice.com (สถิติประชากร ต.ตาสิทธิ์ ~10,116 คน).',
     'แนวเขตตำบลตาสิทธิ์ (รหัส DOPA 210602) และพื้นที่อ้างอิง 63.70 ตร.กม.: GeoThai/boundaries (subdistricts.geojson) & chingchai/OpenGISData-Thailand.',
     'ข้อมูลระดับสูงภูมิประเทศ (24–200 ม.รทก. / m MSL): Copernicus DEM GLO-90 via Open-Meteo Elevation API (https://api.open-meteo.com/v1/elevation).',
     'โครงข่ายแม่น้ำ ลำคลอง และอ่างเก็บน้ำจริง (79 features): OpenStreetMap contributors via Overpass API (https://www.openstreetmap.org).',
@@ -488,7 +488,7 @@ export function renderGovernancePanel(containerEl, tasitParams) {
     'แผนป้องกันและบรรเทาสาธารณภัยจังหวัดระยอง (ลุ่มน้ำสาขาคลองใหญ่–แม่น้ำระยอง 1,630 ตร.กม.): กรมป้องกันและบรรเทาสาธารณภัย — <a href="https://www.disaster.go.th" target="_blank" rel="noopener noreferrer">https://www.disaster.go.th</a>.',
     'ข้อมูลภูมิศาสตร์แม่น้ำระยอง (ห้วยท่าจาม → คลองใหญ่ → แม่น้ำระยอง ~70 กม. → อ่าวไทย): <a href="https://th.wikipedia.org/wiki/%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87" target="_blank" rel="noopener noreferrer">Wikipedia แม่น้ำระยอง</a> และข้อมูลอ่างฯ คลองใหญ่ (45.47 MCM, 218 ตร.กม.) จากกรมชลประทาน.',
     'Rossman, L. A. (US EPA). Storm Water Management Model (EPA SWMM) User\'s Manual (สมการสมดุลปริมาตรและการระบายน้ำ).',
-    'แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.'
+    'แม่แบบกรอบวิธีการศึกษาและขอบเขตโครงการ: สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง (สจล.) — ปรับประยุกต์เชิงวิธีการสำหรับพื้นที่ศึกษา ต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง.'
   ];
 
   const refHtml = [
@@ -525,7 +525,7 @@ export function renderGovernancePanel(containerEl, tasitParams) {
 
     <div class="gov-section">
       <h3>ผลผลิตหลัก 6 รายการ (Deliverables)</h3>
-      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: กรอบผลผลิตข้อ 7 ของแม่แบบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์</div>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: กรอบผลผลิตข้อ 7 ของแม่แบบวิธีการศึกษา สจล. ปรับใช้กับพื้นที่ศึกษา ต.ตาสิทธิ์</div>
       <ul class="gov-list">${delivHtml}</ul>
     </div>
 
@@ -540,7 +540,7 @@ export function renderGovernancePanel(containerEl, tasitParams) {
 
     <div class="gov-section gov-warning">
       <h3>ความเสี่ยงและข้อจำกัด 4 ด้าน (ข้อ 11)</h3>
-      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: แม่แบบข้อ 11 &amp; แนวทางจัดการความเสี่ยงภาคสนาม อบต.ตาสิทธิ์</div>
+      <div class="citation-line" style="margin-bottom:4px;">อ้างอิง: แม่แบบข้อ 11 &amp; แนวทางจัดการความเสี่ยงภาคสนาม พื้นที่ศึกษา ต.ตาสิทธิ์</div>
       <ul class="gov-list">${riskHtml}</ul>
     </div>
 
@@ -664,7 +664,7 @@ export function renderRainDurationPanel(containerEl, simState, simParams) {
       <div class="sim-stat-card">
         <div class="sim-stat-lbl">พื้นที่ท่วมลึก ≥ 10 ซม.</div>
         <div class="sim-stat-val">${sum.area10cmKm2.toFixed(2)} ตร.กม.</div>
-        <div class="sim-stat-sub">${sum.area10cmPct.toFixed(1)}% ของเขต อบต. (${sum.refAreaKm2.toFixed(2)} ตร.กม.)</div>
+        <div class="sim-stat-sub">${sum.area10cmPct.toFixed(1)}% ของเขตพื้นที่ศึกษา (${sum.refAreaKm2.toFixed(2)} ตร.กม.)</div>
       </div>
       <div class="sim-stat-card">
         <div class="sim-stat-lbl">พื้นที่ท่วมลึก ≥ 30 ซม.</div>

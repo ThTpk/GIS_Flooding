@@ -320,10 +320,10 @@ function classifyReservoirSignal(reservoirStatusLevel) {
 function classifyMslSignal(waterLevelMsl) {
   const h = Number(waterLevelMsl) || 0;
   if (h >= 80.0) {
-    return { level: 3, valueText: `${h.toFixed(1)} ม.รทก.`, reason_th: `ระดับน้ำอ้างอิง ${h.toFixed(1)} ม.รทก. >= 80.0 ม. (ถึง อบต./ม.3/ม.2)` };
+    return { level: 3, valueText: `${h.toFixed(1)} ม.รทก.`, reason_th: `ระดับน้ำอ้างอิง ${h.toFixed(1)} ม.รทก. >= 80.0 ม. (ถึงศูนย์พื้นที่/ม.3/ม.2)` };
   }
   if (h >= 72.0) {
-    return { level: 2, valueText: `${h.toFixed(1)} ม.รทก.`, reason_th: `ระดับน้ำอ้างอิง ${h.toFixed(1)} ม.รทก. (72.0–79.9 ม. ท่วม ม.1+ม.4 / ประชิด อบต.)` };
+    return { level: 2, valueText: `${h.toFixed(1)} ม.รทก.`, reason_th: `ระดับน้ำอ้างอิง ${h.toFixed(1)} ม.รทก. (72.0–79.9 ม. ท่วม ม.1+ม.4 / ประชิดศูนย์พื้นที่)` };
   }
   if (h >= 65.0) {
     return { level: 1, valueText: `${h.toFixed(1)} ม.รทก.`, reason_th: `ระดับน้ำอ้างอิง ${h.toFixed(1)} ม.รทก. (65.0–71.9 ม. แตะระดับ ม.1 64 ม.)` };
@@ -378,10 +378,10 @@ export function evaluateWorstSignalEscalation({
     elevationMsl: cpElevationMsl,
     waterLevelMsl: mslNum,
     message_th: mslNum >= cpElevationMsl
-      ? `เตือนวิกฤต: ระดับน้ำ (${mslNum.toFixed(1)} ม.) แตะ/เกินพื้นดิน อบต.ตาสิทธิ์ (77.0 ม.รทก.) — ให้ย้าย กอปภ. ขึ้นชั้น 2 หรือศูนย์สำรองพื้นที่สูง ม.2 (>85 ม.รทก.) ทันที`
+      ? `เตือนวิกฤต: ระดับน้ำ (${mslNum.toFixed(1)} ม.) แตะ/เกินพื้นดินศูนย์ประสานงาน ต.ตาสิทธิ์ (77.0 ม.รทก.) — ให้ย้าย กอปภ. ขึ้นชั้น 2 หรือศูนย์สำรองพื้นที่สูง ม.2 (>85 ม.รทก.) ทันที`
       : (needsRelocationWarning
-        ? `เฝ้าระวังย้าย กอปภ.: ระดับน้ำ (${mslNum.toFixed(1)} ม.) เหลือระยะพ้นน้ำ <= 1.5 ม. จาก อบต.ตาสิทธิ์ (77.0 ม.) — เตรียมย้ายขึ้นชั้น 2 หรือจุดสูง >85 ม.รทก.`
-        : `ศูนย์หลัก อบต.ตาสิทธิ์ (77.0 ม.รทก.) พ้นน้ำ +${(cpElevationMsl - mslNum).toFixed(1)} ม.`)
+        ? `เฝ้าระวังย้าย กอปภ.: ระดับน้ำ (${mslNum.toFixed(1)} ม.) เหลือระยะพ้นน้ำ <= 1.5 ม. จากศูนย์ประสานงาน ต.ตาสิทธิ์ (77.0 ม.) — เตรียมย้ายขึ้นชั้น 2 หรือจุดสูง >85 ม.รทก.`
+        : `ศูนย์ประสานงานพื้นที่ ต.ตาสิทธิ์ (77.0 ม.รทก.) พ้นน้ำ +${(cpElevationMsl - mslNum).toFixed(1)} ม.`)
   };
 
   return {
@@ -453,7 +453,7 @@ function summarizeReportContext(state) {
 
   const verifiedSheltersText = verifiedShelters.length > 0
     ? verifiedShelters.join('; ')
-    : (specData?.citizen_view_spec?.unverified_shelter_fallback_message_th || 'รอ กอปภ.อบต.ตาสิทธิ์ ตรวจรับรองศูนย์พักพิงทางการ (โทร 038-010-812)');
+    : (specData?.citizen_view_spec?.unverified_shelter_fallback_message_th || 'รอ กอปภ.พื้นที่ศึกษา ตรวจรับรองศูนย์พักพิงทางการ (โทร 038-010-812)');
 
   const resLvl = Number(opsState.reservoir_status_level) || 0;
   const reservoirLabel = RESERVOIR_STATUS_OPTIONS[resLvl]?.label_th || RESERVOIR_STATUS_OPTIONS[0].label_th;
@@ -488,7 +488,7 @@ function applyTemplate(template, vars) {
 export function buildSitRepText(state) {
   const c = summarizeReportContext(state);
   const tpl = state?.specData?.report_templates?.sitrep_template_th
-    || 'รายงานสถานการณ์อุทกภัย (SitRep) — กอปภ.อบต.ตาสิทธิ์\nวัน/เวลา: {{timestamp}}\nระดับ: {{ics_level_label}} ({{ddpm_statutory_level}})\nสัญญาณหลัก: {{primary_trigger_reason}}\n1) ฝน: {{rain_24h_mm}} มม. | อ่างฯ: {{reservoir_status_label}} | ม.รทก.: {{flood_msl}}\n2) คลองล้น: {{overflow_canals_summary}}\n3) ถนน: {{road_statuses_summary}}\n4) ทรัพยากร/ศูนย์พักพิง: {{resources_and_shelters_summary}}\n5) ข้อเสนอ: {{support_request}}';
+    || 'รายงานสถานการณ์อุทกภัย (SitRep) — กอปภ.พื้นที่ศึกษา ต.ตาสิทธิ์\nวัน/เวลา: {{timestamp}}\nระดับ: {{ics_level_label}} ({{ddpm_statutory_level}})\nสัญญาณหลัก: {{primary_trigger_reason}}\n1) ฝน: {{rain_24h_mm}} มม. | อ่างฯ: {{reservoir_status_label}} | ม.รทก.: {{flood_msl}}\n2) คลองล้น: {{overflow_canals_summary}}\n3) ถนน: {{road_statuses_summary}}\n4) ทรัพยากร/ศูนย์พักพิง: {{resources_and_shelters_summary}}\n5) ข้อเสนอ: {{support_request}}';
   return applyTemplate(tpl, {
     timestamp: c.timestamp,
     ics_level_label: c.icsLevelLabel,
@@ -518,7 +518,7 @@ export function buildCbsRequestText(state) {
 export function buildCitizenAlertText(state) {
   const c = summarizeReportContext(state);
   const tpl = state?.specData?.report_templates?.citizen_announcement_template_th
-    || 'ประกาศแจ้งเตือนภัย อบต.ตาสิทธิ์\nเวลา: {{timestamp}} | สถานะ: {{ics_level_label}}\nพื้นที่: {{affected_villages_th}}\nถนน: {{road_statuses_summary}}\nจุดอพยพ: {{verified_shelters_or_notice}}';
+    || 'ประกาศแจ้งเตือนภัยพื้นที่ ต.ตาสิทธิ์\nเวลา: {{timestamp}} | สถานะ: {{ics_level_label}}\nพื้นที่: {{affected_villages_th}}\nถนน: {{road_statuses_summary}}\nจุดอพยพ: {{verified_shelters_or_notice}}';
   return applyTemplate(tpl, {
     timestamp: c.timestamp,
     ics_level_label: c.icsLevelLabel,

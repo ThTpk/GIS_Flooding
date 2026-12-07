@@ -1,6 +1,6 @@
 /**
  * overland2d.js
- * แบบจำลอง Simplified 2D Flow Direction (D8), TWI และ Overland Accumulation บนพื้นที่จริง อบต.ตาสิทธิ์
+ * แบบจำลอง Simplified 2D Flow Direction (D8), TWI และ Overland Accumulation บนพื้นที่จริง ต.ตาสิทธิ์
  * ใช้ข้อมูลความสูง DEM จริง 24x25 (Copernicus DEM GLO-90, m MSL) และตัดขอบเขตจริงจาก tasit_boundary.geojson
  */
 
@@ -481,7 +481,7 @@ export function runOverland2dSimulation(grid, simParams, rainfall, canalCapaciti
 }
 
 /**
- * สรุปพื้นที่น้ำท่วมจากแบบจำลอง 2D (ฝน × เวลา) ภายในขอบเขต อบต.ตาสิทธิ์ (DOPA 63.70 ตร.กม.)
+ * สรุปพื้นที่น้ำท่วมจากแบบจำลอง 2D (ฝน × เวลา) ภายในขอบเขต ต.ตาสิทธิ์ (DOPA 63.70 ตร.กม.)
  * แยกตามระดับความลึก >=10 ซม., >=30 ซม., >=60 ซม., หมู่บ้าน ม.1-ม.4, คลองล้นตลิ่ง และสายทางหลัก
  */
 export function summarizeDynamicFloodAreas(grid, tasitParams, canalCapacities = null, icsSpecData = null) {

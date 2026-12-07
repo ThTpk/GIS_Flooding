@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>พื้นที่น้ำท่วมจากฝน 12 ชม. (ทีละ 15 นาที) — อบต.ตาสิทธิ์</title>
+  <title>พื้นที่น้ำท่วมจากฝน 12 ชม. (ทีละ 15 นาที) — ต.ตาสิทธิ์</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261207b" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261207c" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <h1>จำลองพื้นที่น้ำท่วมจากปริมาณฝน 12 ชั่วโมง (ความละเอียด 15 นาที) — อบต.ตาสิทธิ์</h1>
+      <h1>จำลองพื้นที่น้ำท่วมจากปริมาณฝน 12 ชั่วโมง (ความละเอียด 15 นาที) — ต.ตาสิทธิ์</h1>
       <div class="subtitle">อ.ปลวกแดง จ.ระยอง (DOPA 210602 | 63.70 ตร.กม.) | Incremental SCS-CN + Discrete Triangular Unit Hydrograph + Storage-Drainage Routing</div>
     </div>
     <div class="topbar-right">
@@ -119,7 +119,7 @@
             <button class="preset-btn active-preset" data-init-msl="off" type="button">ไม่ท่วมตั้งต้น (แห้ง)</button>
             <button class="preset-btn" data-init-msl="65" type="button">65 ม.รทก. (ลุ่มต่ำ ม.1)</button>
             <button class="preset-btn" data-init-msl="72" type="button">72 ม.รทก. (ม.1+ม.4)</button>
-            <button class="preset-btn" data-init-msl="77" type="button">77 ม.รทก. (ถึง อบต.)</button>
+            <button class="preset-btn" data-init-msl="77" type="button">77 ม.รทก. (ศูนย์ราชการพื้นที่)</button>
           </div>
         </div>
       </div>
@@ -185,7 +185,7 @@
       <article class="panel split-map-card">
         <div class="split-map-header">
           <div>
-            <h2>2. แผนที่พื้นที่น้ำท่วม อบต.ตาสิทธิ์ (`L.imageOverlay` + Contour 0.10 ม.)</h2>
+            <h2>2. แผนที่พื้นที่น้ำท่วม ต.ตาสิทธิ์ (`L.imageOverlay` + Contour 0.10 ม.)</h2>
             <div class="citation-line">อ้างอิงแนวเขต GeoThai/boundaries (DOPA 210602), ลำน้ำ OpenStreetMap Overpass API, DEM Copernicus GLO-90, tmd.go.th, thaiwater.net, rid.go.th</div>
           </div>
           <div class="map-actions">
@@ -217,6 +217,6 @@
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="./js/rainFloodApp.js?v=20261207b"></script>
+  <script type="module" src="./js/rainFloodApp.js?v=20261207c"></script>
 </body>
 </html>

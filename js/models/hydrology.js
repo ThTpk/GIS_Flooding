@@ -1,6 +1,6 @@
 /**
  * hydrology.js
- * โมดูลคำนวณอุทกวิทยาและชลศาสตร์สำหรับ อบต.ตาสิทธิ์ (Phase 2 — อ้างอิง 03_tasit_area_parameters.json)
+ * โมดูลคำนวณอุทกวิทยาและชลศาสตร์สำหรับพื้นที่ศึกษา ต.ตาสิทธิ์ (Phase 2 — อ้างอิง 03_tasit_area_parameters.json)
  */
 
 export function clamp(value, min, max) {

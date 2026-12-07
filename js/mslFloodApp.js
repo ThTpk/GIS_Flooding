@@ -3,11 +3,11 @@
  * ตัวควบคุมหน้า msl-flood.html: ประเมินพื้นที่น้ำท่วมตามระดับน้ำทะเลปานกลาง (ม.รทก. / m MSL)
  */
 
-import { loadCoreMapDatasets } from './models/dataLoader.js?v=20261207b';
+import { loadCoreMapDatasets } from './models/dataLoader.js?v=20261207c';
 import { buildSpatialGrid } from './models/overland2d.js';
 import { assessInundationByMsl } from './models/inundationMsl.js';
-import { SplitFloodMap } from './ui/gisMap.js?v=20261207b';
-import { renderMslAssessmentPanel } from './ui/simulationPanel.js?v=20261207b';
+import { SplitFloodMap } from './ui/gisMap.js?v=20261207c';
+import { renderMslAssessmentPanel } from './ui/simulationPanel.js?v=20261207c';
 
 async function initMslFloodApp() {
   const bannerEl = document.getElementById('data-status-banner');
@@ -41,7 +41,7 @@ async function initMslFloodApp() {
       const floodedPts = (assessment.verifiedAssessment || [])
         .filter((a) => a.category !== 'reservoir' && a.category !== 'administration_neighbor' && a.isFlooded)
         .map((a) => `${a.name_th.split(' (')[0]} (${a.depthM.toFixed(1)} ม.)`);
-      const ptsSummary = floodedPts.length > 0 ? floodedPts.join(', ') : 'ทุกจุดอ้างอิง ม.1–ม.4 / อบต. พ้นน้ำ';
+      const ptsSummary = floodedPts.length > 0 ? floodedPts.join(', ') : 'ทุกจุดอ้างอิง ม.1–ม.4 พ้นน้ำ';
 
       if (statsBarEl) {
         statsBarEl.innerHTML = `

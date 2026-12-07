@@ -73,7 +73,7 @@ export class FloodActionCenter {
       <div class="action-banner" style="border-left: 5px solid ${ews.color}">
         <div class="action-banner-title">${banner.title}${icsPill}</div>
         <div class="action-banner-summary">${banner.summary}</div>
-        <div class="action-role-note">มุมมอง: <strong>${isOfficial ? 'เจ้าหน้าที่ อบต.ตาสิทธิ์ (กอปภ.อบต.)' : 'ประชาชน ต.ตาสิทธิ์'}</strong> (บันทึกอัตโนมัติใน localStorage)</div>
+        <div class="action-role-note">มุมมอง: <strong>${isOfficial ? 'เจ้าหน้าที่พื้นที่ศึกษา ต.ตาสิทธิ์ (กอปภ.พื้นที่)' : 'ประชาชน ต.ตาสิทธิ์'}</strong> (บันทึกอัตโนมัติใน localStorage)</div>
         <div class="citation-line">อ้างอิง: ${banner.source} | <a href="https://www.thaiwater.net" target="_blank" rel="noopener noreferrer">ศภช./สสน.</a> • <a href="https://www.rid.go.th" target="_blank" rel="noopener noreferrer">กรมชลประทาน</a> • <a href="https://hdms.doh.go.th" target="_blank" rel="noopener noreferrer">ทล. HDMS</a></div>
       </div>
       <div class="phases-list">${phasesHtml}</div>

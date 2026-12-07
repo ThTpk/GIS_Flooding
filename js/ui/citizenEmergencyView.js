@@ -31,7 +31,7 @@ function getVillageCitizenStatus(vSpec, simState, mslAssessment, escalation) {
       ? `แบบจำลอง ฝน×เวลา คาดการณ์น้ำท่วมลึกสูงสุด ~${(dynMaxM * 100).toFixed(0)} ซม. (พื้นที่ท่วม ≥10 ซม. ~${dynAreaKm2.toFixed(1)} ตร.กม.)`
       : (isMslFlooded
         ? `พื้นดินต่ำกว่า/ใกล้ระดับน้ำอ้างอิง (${vSpec.dem_ref_msl} ม.รทก.) คาดการณ์ท่วมลึก ~${mslItem.depthM.toFixed(1)} ม.`
-        : 'คลองใกล้เคียงล้นตลิ่งวิกฤต เตรียมพร้อมอพยพตามประกาศ อบต.ตาสิทธิ์');
+        : 'คลองใกล้เคียงล้นตลิ่งวิกฤต เตรียมพร้อมอพยพตามประกาศแจ้งเตือนพื้นที่ ต.ตาสิทธิ์');
     return {
       label_th: 'อพยพด่วน / เตรียมย้ายขึ้นที่สูง',
       color: '#dc2626',
@@ -55,8 +55,8 @@ function getVillageCitizenStatus(vSpec, simState, mslAssessment, escalation) {
       color: '#ca8a04',
       bg: '#fef9c3',
       note_th: dynMaxM >= 0.10
-        ? `อาจมีน้ำขังผิวดินบางจุด ~${(dynMaxM * 100).toFixed(0)} ซม. ติดตามข่าวสารจาก อบต.ตาสิทธิ์ และเปิดทางระบายน้ำหน้าบ้าน`
-        : 'ติดตามข่าวสารจาก อบต.ตาสิทธิ์ และตรวจทางระบายน้ำหน้าบ้านให้เปิดโล่ง'
+        ? `อาจมีน้ำขังผิวดินบางจุด ~${(dynMaxM * 100).toFixed(0)} ซม. ติดตามข่าวสารจากหน่วยงานท้องถิ่น และเปิดทางระบายน้ำหน้าบ้าน`
+        : 'ติดตามข่าวสารจากหน่วยงานท้องถิ่น และตรวจทางระบายน้ำหน้าบ้านให้เปิดโล่ง'
     };
   }
   return {
@@ -139,7 +139,7 @@ export function renderCitizenEmergencyView(
   containerEl.innerHTML = `
     <div class="citizen-banner" style="background:${escalation.levelMeta.color};">
       <div><strong>สถานะน้ำท่วม ต.ตาสิทธิ์:</strong> ${escapeHtml(escalation.levelMeta.label_th)}</div>
-      <div style="font-size:0.8rem;opacity:0.95;">ฝนจำลอง ${Number(simState?.rainfall?.rain24hMm || 0).toFixed(0)} มม./24 ชม. | โปรดติดตามประกาศจริงจาก อบต.ตาสิทธิ์ (038-010-812) และ ศภช./ปภ.</div>
+      <div style="font-size:0.8rem;opacity:0.95;">ฝนจำลอง ${Number(simState?.rainfall?.rain24hMm || 0).toFixed(0)} มม./24 ชม. | โปรดติดตามประกาศจริงจากหน่วยงานท้องถิ่น (038-010-812) และ ศภช./ปภ.</div>
     </div>
 
     <div class="citizen-grid">

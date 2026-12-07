@@ -1,7 +1,7 @@
 /**
  * canalCapacityModel.js
  * โมดูลคำนวณความจุเต็มตลิ่ง (Manning Trapezoidal), ปริมาณน้ำไหลเข้า (SCS-CN),
- * เกณฑ์ฝนวิกฤต 24 ชม. (Inverse SCS-CN) และจุดล้นตลิ่งแบบเรียลไทม์สำหรับทั้ง 8 คลองในพื้นที่ อบต.ตาสิทธิ์
+ * เกณฑ์ฝนวิกฤต 24 ชม. (Inverse SCS-CN) และจุดล้นตลิ่งแบบเรียลไทม์สำหรับทั้ง 8 คลองในพื้นที่ ต.ตาสิทธิ์
  */
 
 import { clamp, computeScsCnRunoff } from './hydrology.js';

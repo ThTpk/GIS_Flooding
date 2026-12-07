@@ -1,6 +1,6 @@
 /**
  * gisMap.js
- * แผนที่ GIS จริงของพื้นที่ อบต.ตาสิทธิ์ ด้วย Leaflet (OSM / Esri Satellite / OpenTopoMap)
+ * แผนที่ GIS จริงของพื้นที่ศึกษา ต.ตาสิทธิ์ ด้วย Leaflet (OSM / Esri Satellite / OpenTopoMap)
  * - แนวเขตจริง ต.ตาสิทธิ์ (Polyline / GeoJSON รหัส DOPA 210602)
  * - ผืนความสูงและชั้นข้อมูลแบบ Smooth Bilinear Interpolated Raster (L.imageOverlay ตัดขอบตามแนวเขตจริง ไม่มี L.rectangle)
  * - เส้นชั้นความสูง Contour Lines (ทุก 10 ม.รทก.) และแนวขอบน้ำท่วม (Flood Shoreline) ด้วย Marching Squares
@@ -401,7 +401,7 @@ export class TasitGisMap {
     this.drainageData = drainageData;
     this.grid = grid;
 
-    // ค่าเริ่มต้นแผนที่หลักเปิดเพียง 3 ชั้นข้อมูลเท่านั้น: แนวเขต อบต., ลำน้ำจริง OSM, และความสูง DEM m MSL
+    // ค่าเริ่มต้นแผนที่หลักเปิดเพียง 3 ชั้นข้อมูลเท่านั้น: แนวเขต ต.ตาสิทธิ์, ลำน้ำจริง OSM, และความสูง DEM m MSL
     this.layers = {
       boundary_tasit: true,
       osm_waterways: true,
@@ -725,7 +725,7 @@ export class TasitGisMap {
       <div class="inspector-title">${meta.name_th || 'แนวเขตตำบลตาสิทธิ์'} <span class="badge-verified">ขอบเขตจริง DOPA ${meta.code || '210602'}</span></div>
       <div class="inspector-meta">
         <span>พื้นที่อ้างอิง: <strong>${meta.area_sqkm_ref || 63.7} ตร.กม.</strong></span>
-        <span>ขอบเขตดูแล: <strong>อบต.ตาสิทธิ์ ครอบคลุม ต.ตาสิทธิ์ นอกเขต ทต.จอมพลเจ้าพระยา</strong></span>
+        <span>ขอบเขตดูแล: <strong>พื้นที่ศึกษา ต.ตาสิทธิ์ นอกเขต ทต.จอมพลเจ้าพระยา</strong></span>
       </div>
       <p class="inspector-note"><strong>แหล่งอ้างอิง:</strong> GeoThai/boundaries (รหัส DOPA 210602) &amp; chingchai/OpenGISData-Thailand</p>
     `;
@@ -1251,8 +1251,8 @@ export class TasitGisMap {
           fillOpacity: 0.96
         });
         const ttText = warn
-          ? `⚠️ กอปภ. อบต.ตาสิทธิ์ (77 ม.): เตรียมย้ายขึ้นชั้น 2 / จุดสูง >85 ม.รทก.`
-          : `${isPrimary ? '🏛️ ศูนย์บัญชาการ กอปภ.อบต.ตาสิทธิ์' : '🏕️ ศูนย์สำรองแนะนำ (>85 ม.รทก.)'} (${cp.dem_elevation_m_msl} ม.)`;
+          ? `⚠️ ศูนย์บัญชาการพื้นที่ (77 ม.): เตรียมย้ายขึ้นชั้น 2 / จุดสูง >85 ม.รทก.`
+          : `${isPrimary ? '🏛️ ศูนย์บัญชาการ กอปภ.พื้นที่ศึกษา' : '🏕️ ศูนย์สำรองแนะนำ (>85 ม.รทก.)'} (${cp.dem_elevation_m_msl} ม.)`;
         m.bindTooltip(ttText, {
           permanent: Boolean(warn),
           sticky: !warn,
@@ -1262,7 +1262,7 @@ export class TasitGisMap {
         m.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
           this.inspectorEl.innerHTML = `
-            <div class="inspector-title">${cp.name_th} ${cp.is_verified_location ? '<span class="badge-verified">จุดจริง อบต.</span>' : '<span class="badge-demo">รอตรวจหน้างาน</span>'}</div>
+            <div class="inspector-title">${cp.name_th} ${cp.is_verified_location ? '<span class="badge-verified">จุดจริงพื้นที่</span>' : '<span class="badge-demo">รอตรวจหน้างาน</span>'}</div>
             <div class="inspector-meta">
               <span>ความสูง DEM: <strong>${cp.dem_elevation_m_msl} ม.รทก.</strong></span>
               ${isPrimary ? `<span>เกณฑ์เตือนย้าย: <strong>>= ${cp.relocate_warning_msl} ม.รทก.</strong></span>` : ''}
@@ -1506,7 +1506,7 @@ export class SplitFloodMap {
 
     this.overlayGroup.clearLayers();
 
-    // 1. แนวเขต อบต.ตาสิทธิ์
+    // 1. แนวเขตพื้นที่ศึกษา ต.ตาสิทธิ์
     drawBoundaryGeoJsonLayer(L, this.boundaryGeoJson, this.overlayGroup);
 
     // 2. โครงข่ายลำน้ำจริง OSM (ระบายสีตามภาระน้ำเฉพาะแผนที่แบบจำลอง)
