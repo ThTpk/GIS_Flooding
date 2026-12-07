@@ -1468,3 +1468,366 @@ body.citizen-mode .workspace {
     height: clamp(400px, 54vh, 520px);
   }
 }
+
+/* Multi-page Navigation & Clean 3-Page Architecture */
+.page-nav {
+  background: #1e293b;
+  border-top: 1px solid #334155;
+  padding: 6px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.page-nav-link {
+  text-decoration: none;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid #334155;
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.page-nav-link:hover {
+  background: #334155;
+  color: #ffffff;
+}
+
+.page-nav-link.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+/* Page 1: Spacious 2-Column Overview Layout */
+.overview-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(350px, 0.95fr);
+  gap: 12px;
+  padding: 10px 14px 16px;
+  align-items: start;
+}
+
+.overview-workspace.map-expanded {
+  grid-template-columns: 1fr;
+}
+
+.overview-workspace.map-expanded .panel-side {
+  display: none;
+}
+
+.layer-drawer {
+  flex: 1 1 320px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 4px 8px;
+}
+
+.layer-drawer summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0c4a6e;
+  user-select: none;
+}
+
+.layer-drawer[open] .layer-toggles {
+  margin-top: 6px;
+}
+
+.quick-nav-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.quick-nav-card {
+  display: block;
+  text-decoration: none;
+  background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%);
+  border: 1px solid #7dd3fc;
+  border-radius: 9px;
+  padding: 9px 10px;
+  color: #0c4a6e;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.quick-nav-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15);
+}
+
+.quick-nav-card.msl-card {
+  background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 100%);
+  border-color: #93c5fd;
+}
+
+.quick-nav-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+
+.quick-nav-desc {
+  font-size: 0.72rem;
+  color: #334155;
+}
+
+/* Page 2: Rain 12h 15-min Hyetograph & Flood Map */
+.rain-page-wrap {
+  padding: 10px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hyetograph-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hyeto-charts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.hyeto-chart-box {
+  position: relative;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 8px;
+}
+
+.hyeto-svg {
+  width: 100%;
+  height: 245px;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.hyeto-hover-tip {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.hyeto-details-box {
+  margin-top: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.hyeto-details-box summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0c4a6e;
+}
+
+.hyeto-num-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.hyeto-num-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.66rem;
+  color: #475569;
+  text-align: center;
+}
+
+.hyeto-num-cell input {
+  width: 100%;
+  padding: 3px 2px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 0.73rem;
+  text-align: center;
+}
+
+.basin-overrides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.timeline-control-bar {
+  margin-top: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.timeline-mode-btn {
+  border: 1px solid #0284c7;
+  background: #ffffff;
+  color: #0369a1;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.timeline-mode-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.timeline-scrubber-wrap {
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.timeline-scrubber-wrap input[type="range"] {
+  flex: 1;
+}
+
+.rain-results-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(350px, 0.9fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.dedicated-map-canvas {
+  width: 100%;
+  height: clamp(500px, 64vh, 720px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  z-index: 1;
+}
+
+/* Page 3: MSL Flood Assessment */
+.msl-page-wrap {
+  padding: 10px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.msl-page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(360px, 0.9fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 1180px) {
+  .overview-workspace,
+  .hyeto-charts-grid,
+  .rain-results-split,
+  .msl-page-grid {
+    grid-template-columns: 1fr;
+  }
+  .hyeto-num-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .dedicated-map-canvas {
+    height: clamp(420px, 56vh, 560px);
+  }
+}
+
+/* Selected Time Slot Picker & Initial Conditions Card (rain-flood.html) */
+.slot-picker-bar {
+  margin-top: 8px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.slot-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.slot-picker-head select,
+.slot-picker-head input[type="number"] {
+  padding: 3px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-size: 0.76rem;
+  background: #ffffff;
+}
+
+.slot-slider-wrap {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slot-slider-wrap input[type="range"] {
+  flex: 1;
+}
+
+.init-conditions-card {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.init-cond-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.init-cond-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 960px) {
+  .init-conditions-card {
+    grid-template-columns: 1fr;
+  }
+}

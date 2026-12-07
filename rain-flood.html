@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>พื้นที่น้ำท่วมจากฝน 12 ชม. (ทีละ 15 นาที) — อบต.ตาสิทธิ์</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261207b" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>จำลองพื้นที่น้ำท่วมจากปริมาณฝน 12 ชั่วโมง (ความละเอียด 15 นาที) — อบต.ตาสิทธิ์</h1>
+      <div class="subtitle">อ.ปลวกแดง จ.ระยอง (DOPA 210602 | 63.70 ตร.กม.) | Incremental SCS-CN + Discrete Triangular Unit Hydrograph + Storage-Drainage Routing</div>
+    </div>
+    <div class="topbar-right">
+      <div id="rain-peak-badge" class="overall-badge" style="background:#0369a1;">กำลังคำนวณ...</div>
+    </div>
+  </header>
+
+  <nav class="page-nav" aria-label="เมนูหลัก 3 หน้า">
+    <a class="page-nav-link" href="./index.html">1. ภาพรวมพื้นที่ &amp; ICS</a>
+    <a class="page-nav-link active" href="./rain-flood.html">2. น้ำท่วมจากฝน 12 ชม. (ทีละ 15 นาที)</a>
+    <a class="page-nav-link" href="./msl-flood.html">3. น้ำท่วมตามระดับน้ำทะเล (ม.รทก.)</a>
+  </nav>
+
+  <details id="data-status-banner" class="status-banner">
+    <summary><strong>ความโปร่งใสของแบบจำลอง:</strong> แนวเขต DOPA 210602 + ลำน้ำ OSM 79 รายการ + Copernicus DEM + เกณฑ์ฝน TMD/ศภช. <span class="badge-demo">แบบจำลอง 15-min SCS-CN + Unit Hydrograph + 2D D8 (Demo — รอสอบเทียบ)</span></summary>
+    <div class="status-banner-body">
+      อ้างอิงสมการ USDA-NRCS TR-55 SCS-CN, Discrete Triangular Unit Hydrograph (Chow et al. 1988), ความยาว/ลาดชันจริง 6 คลองจาก OSM + Copernicus DEM, และความจุคลอง/ท่อลุ่มน้ำย่อย 4 โซน (รวม ~155.31 m³/s เริ่มต้น) ร่วมกับความจุคลองรายสาย 8 คลอง — ใช้เพื่อวิเคราะห์สถานการณ์สมมติจนกว่าจะสอบเทียบรอยคราบน้ำ/GISTDA จริงในพื้นที่
+    </div>
+  </details>
+
+  <main class="rain-page-wrap">
+    <!-- ส่วนบน: กราฟป้อนปริมาณฝน Hyetograph 12 ชม. (48 ช่วง × 15 นาที) + Hydrograph & Timeline -->
+    <section class="panel" aria-label="กราฟป้อนปริมาณฝน 12 ชั่วโมง ราย 15 นาที">
+      <div class="hyetograph-header-row">
+        <div>
+          <h2 style="margin:0 0 2px;border:none;padding:0;">1. กราฟป้อนปริมาณฝน 12 ชั่วโมง (แกน X = 48 ช่วง × 15 นาที, แกน Y = มม./15 นาที)</h2>
+          <div class="citation-line">คลิกหรือลากเมาส์ปาดผ่านแท่งกราฟเพื่อปรับปริมาณฝนแต่ละช่วง 15 นาที (`00:00–00:15` ถึง `11:45–12:00`) หรือเลือก Preset พายุ 12 ชม.</div>
+        </div>
+        <span class="badge-demo">แบบจำลอง 15-min SCS-CN + Unit Hydrograph + 2D D8 (Demo — รอสอบเทียบ)</span>
+      </div>
+
+      <div class="preset-row" id="hyeto-presets-row" style="margin-bottom:8px;">
+        <button class="preset-btn" data-hyeto-preset="moderate_steady_12h" type="button">1. ฝนปานกลาง–หนักสม่ำเสมอ (51.8 มม.)</button>
+        <button class="preset-btn" data-hyeto-preset="front_loaded_squall_12h" type="button">2. พายุหนักต้นช่วง (110.0 มม.)</button>
+        <button class="preset-btn active-preset" data-hyeto-preset="scs_type2_peak_12h" type="button">3. พายุกระจุกกลางช่วง SCS Type II (146.0 มม.)</button>
+        <button class="preset-btn" data-hyeto-preset="double_peak_monsoon_12h" type="button">4. พายุมรสุม 2 ระลอกวิกฤต (209.0 มม.)</button>
+        <button class="preset-btn" id="btn-hyeto-clear" type="button" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b;">🧹 ล้างค่าทั้งหมด (0 มม.)</button>
+        <button class="preset-btn" id="btn-hyeto-yscale" type="button" style="background:#f8fafc;border-color:#cbd5e1;color:#334155;">แกน Y สูงสุด: 50 มม./15 นาที</button>
+      </div>
+
+      <div class="hyeto-charts-grid">
+        <div class="hyeto-chart-box">
+          <div class="citation-line" style="font-weight:700;color:#0f172a;margin-bottom:4px;">Hyetograph ปริมาณฝนราย 15 นาที (คลิก/ลากเพื่อวาดแท่งฝน)</div>
+          <svg id="hyetograph-svg" class="hyeto-svg" aria-label="กราฟแท่งปริมาณฝน 12 ชั่วโมง 48 ช่วงเวลา"></svg>
+          <div id="hyeto-hover-tip" class="hyeto-hover-tip">เลื่อนเมาส์หรือลากแท่งฝนเพื่อปรับค่า (0–65 มม./15 นาที)</div>
+        </div>
+        <div class="hyeto-chart-box">
+          <div class="citation-line" style="font-weight:700;color:#0f172a;margin-bottom:4px;">กราฟน้ำท่า Q<sub>in</sub>(t) เทียบความจุระบาย Q<sub>cap</sub> และปริมาตรท่วมขังสะสม</div>
+          <svg id="rain-hydrograph-svg" class="hyeto-svg" aria-label="กราฟอัตราการไหลเข้าและปริมาตรน้ำขัง 12 ชั่วโมง"></svg>
+        </div>
+      </div>
+
+      <!-- แถบตั้งค่าระดับฝนช่วงเวลาที่เลือก (Quick Rainfall Level Picker) -->
+      <div id="selected-slot-picker-bar" class="slot-picker-bar">
+        <div class="slot-picker-head">
+          <span style="font-weight:700;color:#0c4a6e;">🎯 ตั้งค่าระดับฝนช่วงเวลาที่เลือก:</span>
+          <select id="input-selected-slot" aria-label="เลือกช่วงเวลา 15 นาที"></select>
+          <select id="input-slot-span" aria-label="จำนวนช่วงเวลาที่ปรับพร้อมกัน">
+            <option value="1" selected>ปรับ 1 ช่วง (15 นาที)</option>
+            <option value="2">ปรับ 2 ช่วงติดกัน (30 นาที)</option>
+            <option value="4">ปรับ 4 ช่วงติดกัน (1 ชม.)</option>
+          </select>
+          <div class="slot-slider-wrap">
+            <input id="input-slot-mm-slider" type="range" min="0" max="65" step="0.5" value="24" />
+            <input id="input-slot-mm-num" type="number" min="0" max="65" step="0.5" value="24" style="width:68px;" />
+            <span style="font-size:0.75rem;color:#475569;">มม./15น.</span>
+          </div>
+        </div>
+        <div class="preset-row" style="margin:5px 0 0;">
+          <button class="preset-btn" data-slot-mm="0" type="button">0 มม. (หยุดตก)</button>
+          <button class="preset-btn" data-slot-mm="2" type="button">2 มม. (เบา)</button>
+          <button class="preset-btn" data-slot-mm="5" type="button">5 มม. (ปานกลาง)</button>
+          <button class="preset-btn" data-slot-mm="12" type="button">12 มม. (หนัก)</button>
+          <button class="preset-btn" data-slot-mm="22" type="button">22 มม. (หนักมาก)</button>
+          <button class="preset-btn" data-slot-mm="35" type="button">35 มม. (วิกฤต)</button>
+        </div>
+      </div>
+
+      <!-- การ์ดเงื่อนไขตั้งต้น ณ เวลา t = 00:00 (แสดงชัดเจน ไม่พับซ่อน) -->
+      <div class="init-conditions-card">
+        <div class="init-cond-box">
+          <div class="init-cond-title">
+            <span>💧 เงื่อนไขตั้งต้น (ก): ปริมาณน้ำที่มีในคลองแล้ว ณ 00:00</span>
+            <strong id="val-init-canal-fill" style="color:#0369a1;">0% (0.0 m³/s)</strong>
+          </div>
+          <input id="input-init-canal-fill" type="range" min="0" max="100" step="5" value="0" style="width:100%;" />
+          <div class="preset-row" style="margin:4px 0 0;">
+            <button class="preset-btn active-preset" data-init-canal-pct="0" type="button">0% คลองว่าง</button>
+            <button class="preset-btn" data-init-canal-pct="30" type="button">30% ปกติฤดูฝน</button>
+            <button class="preset-btn" data-init-canal-pct="60" type="button">60% เกือบเต็มตลิ่ง</button>
+            <button class="preset-btn" data-init-canal-pct="85" type="button">85% เสี่ยงล้น</button>
+            <button class="preset-btn" data-init-canal-pct="100" type="button">100% ล้นตลิ่งแล้ว</button>
+          </div>
+        </div>
+
+        <div class="init-cond-box">
+          <div class="init-cond-title">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;">
+              <input id="input-init-msl-enable" type="checkbox" />
+              <span>🌊 เงื่อนไขตั้งต้น (ข): น้ำท่วมตาม ม.รทก. ณ 00:00</span>
+            </label>
+            <strong id="val-init-msl-m" style="color:#16a34a;">ไม่ท่วมตั้งต้น (แห้ง)</strong>
+          </div>
+          <input id="input-init-msl-m" type="range" min="40" max="90" step="0.5" value="65" disabled style="width:100%;" />
+          <div class="preset-row" style="margin:4px 0 0;">
+            <button class="preset-btn active-preset" data-init-msl="off" type="button">ไม่ท่วมตั้งต้น (แห้ง)</button>
+            <button class="preset-btn" data-init-msl="65" type="button">65 ม.รทก. (ลุ่มต่ำ ม.1)</button>
+            <button class="preset-btn" data-init-msl="72" type="button">72 ม.รทก. (ม.1+ม.4)</button>
+            <button class="preset-btn" data-init-msl="77" type="button">77 ม.รทก. (ถึง อบต.)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- พับเปิดตารางกรอกตัวเลขราย 15 นาที (ซิงค์ 2 ทิศทางกับกราฟ) -->
+      <details class="hyeto-details-box">
+        <summary>ป้อน/แก้ไขตัวเลขราย 15 นาที (48 ช่วงเวลา: ตาราง 4×12 ช่อง ซิงค์อัตโนมัติ)</summary>
+        <div id="hyeto-number-grid" class="hyeto-num-grid"></div>
+      </details>
+
+      <!-- พับเปิดตัวปรับสภาพลุ่มน้ำเสริม -->
+      <details class="hyeto-details-box">
+        <summary>ปรับพารามิเตอร์ลุ่มน้ำ &amp; โครงข่ายระบายน้ำเสริม (AMC / ท่ออุดตัน / สูบน้ำ / SuDS / แก้มลิง / สภาพคลอง)</summary>
+        <div class="basin-overrides-grid">
+          <div class="control-group" style="margin:0;">
+            <label for="input-amc">ความชื้นดิน (AMC)</label>
+            <select id="input-amc">
+              <option value="AMC_I">AMC I — ดินแห้ง</option>
+              <option value="AMC_II" selected>AMC II — ชื้นปกติ</option>
+              <option value="AMC_III">AMC III — ดินอิ่มน้ำ</option>
+            </select>
+          </div>
+          <div class="control-group" style="margin:0;">
+            <label for="input-blockage">ท่อ/ตะแกรงอุดตัน <span id="val-blockage">0%</span></label>
+            <input id="input-blockage" type="range" min="0" max="75" step="5" value="0" />
+          </div>
+          <div class="control-group" style="margin:0;">
+            <label for="input-pump-mult">กำลังเครื่องสูบน้ำ <span id="val-pump-mult">1.0x</span></label>
+            <input id="input-pump-mult" type="range" min="0" max="3.0" step="0.5" value="1.0" />
+          </div>
+          <div class="control-group" style="margin:0;">
+            <label for="input-suds">มาตรการ SuDS <span id="val-suds">-0 CN</span></label>
+            <input id="input-suds" type="range" min="0" max="12" step="1" value="0" />
+          </div>
+          <div class="control-group" style="margin:0;">
+            <label for="input-detention">แก้มลิงหน่วงน้ำ <span id="val-detention">0 พัน ลบ.ม.</span></label>
+            <input id="input-detention" type="range" min="0" max="50000" step="5000" value="0" />
+          </div>
+          <div class="control-group" style="margin:0;">
+            <label for="input-canal-cond">สภาพคลอง 8 สาย</label>
+            <select id="input-canal-cond">
+              <option value="silted" selected>คลองตื้นเขิน/สิ่งกีดขวาง</option>
+              <option value="clean">คลองสะอาด (ขุดลอกแล้ว)</option>
+            </select>
+          </div>
+        </div>
+      </details>
+
+      <!-- แถบควบคุมไทม์ไลน์: Peak Envelope vs เลื่อนดูตั้งแต่ 00:00 (ตั้งต้น) ถึง 12:00 + เล่นแอนิเมชัน -->
+      <div class="timeline-control-bar">
+        <button id="btn-mode-peak" class="timeline-mode-btn active" type="button">⭐ ช่วงท่วมสูงสุดตลอด 12 ชม. (Peak Envelope)</button>
+        <button id="btn-mode-step" class="timeline-mode-btn" type="button">⏱ ดูรายช่วงเวลา (00:00 – 12:00)</button>
+        <div class="timeline-scrubber-wrap">
+          <label for="input-time-step" style="font-weight:700;white-space:nowrap;">เวลาจำลอง: <span id="val-time-step" style="color:#1d4ed8;">ช่วงท่วมสูงสุด (Peak)</span></label>
+          <input id="input-time-step" type="range" min="-1" max="47" step="1" value="-1" />
+          <button id="btn-play-timeline" class="timeline-mode-btn" type="button">▶ เล่น</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ส่วนล่าง: 2 คอลัมน์โปร่งๆ แผนที่พื้นที่น้ำท่วม (ซ้าย) + สรุปจุดท่วม (ขวา) -->
+    <section class="rain-results-split" aria-label="แผนที่พื้นที่น้ำท่วมและสรุปพื้นที่ได้รับผลกระทบ">
+      <article class="panel split-map-card">
+        <div class="split-map-header">
+          <div>
+            <h2>2. แผนที่พื้นที่น้ำท่วม อบต.ตาสิทธิ์ (`L.imageOverlay` + Contour 0.10 ม.)</h2>
+            <div class="citation-line">อ้างอิงแนวเขต GeoThai/boundaries (DOPA 210602), ลำน้ำ OpenStreetMap Overpass API, DEM Copernicus GLO-90, tmd.go.th, thaiwater.net, rid.go.th</div>
+          </div>
+          <div class="map-actions">
+            <select id="input-basemap" title="เลือกแผนที่ฐาน">
+              <option value="osm" selected>แผนที่ถนน (OSM)</option>
+              <option value="satellite">ดาวเทียม (Esri)</option>
+              <option value="topo">ภูมิประเทศ (OpenTopo)</option>
+            </select>
+            <button id="btn-map-reset" class="preset-btn" type="button">รีเซ็ตมุมมอง</button>
+          </div>
+        </div>
+        <div id="model-flood-stats-bar" class="split-stats-bar">กำลังคำนวณผลแบบจำลอง...</div>
+        <div id="map-model-flood" class="dedicated-map-canvas"></div>
+        <div class="split-map-legend">
+          <span>ความลึกแบบจำลอง:</span>
+          <span><i class="dot" style="background:#38bdf8"></i>10–30 ซม.</span>
+          <span><i class="dot" style="background:#0284c7"></i>30–60 ซม.</span>
+          <span><i class="dot" style="background:#1d4ed8"></i>60–100 ซม.</span>
+          <span><i class="dot" style="background:#7e22ce"></i>&gt;100 ซม.</span>
+          <span>| เส้นประน้ำเงิน = ขอบน้ำ ≥10 ซม. | จุดส้ม/แดง = คลองเฝ้าระวัง/ล้นตลิ่ง</span>
+        </div>
+      </article>
+
+      <aside class="panel panel-side" style="max-height:none;" aria-label="สรุปพื้นที่ได้รับผลกระทบจากปริมาณฝน">
+        <h2>3. สรุปพื้นที่ได้รับผลกระทบ (ม.1–ม.4, 8 คลอง, 5 สายทาง)</h2>
+        <div id="rain-summary-panel"></div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="./js/rainFloodApp.js?v=20261207b"></script>
+</body>
+</html>

@@ -38,22 +38,51 @@ export function renderHydrographSvg(svgEl, hydrograph, capacityM3s) {
   `;
 }
 
+export function renderVillageRiskCards(villageListEl, ahp, tasitParams) {
+  if (!villageListEl || !ahp?.villageSummaries) return;
+  const ptById = Object.fromEntries(tasitParams.spatial_reference.verified_points.map((p) => [p.id, p]));
+  villageListEl.innerHTML = ahp.villageSummaries.map((v) => {
+    const src = ptById[v.id]?.source || '-';
+    return `
+      <div class="village-card" style="border-left: 4px solid ${v.fsiClass.color}">
+        <div class="village-card-top">
+          <span class="village-name">${v.name}</span>
+          <span class="risk-pill" style="background:${v.fsiClass.color}">${v.fsiClass.label_th} (${v.fsiScore.toFixed(2)})</span>
+        </div>
+        <div class="village-metrics">
+          <span>Qp: <strong>${v.zoneHydro.peakQpCms.toFixed(1)}</strong> / Cap: <strong>${v.zoneHydro.channel.totalCapCms.toFixed(1)}</strong> m³/s</span>
+          <span>น้ำท่า: <strong>${v.zoneHydro.scs.runoffMm.toFixed(1)} มม.</strong></span>
+          <span>ลึกจำลอง: <strong>${(v.maxDepthEstM * 100).toFixed(0)} ซม.</strong></span>
+        </div>
+        <div class="citation-line">พิกัดอ้างอิง: ${src} | โซนพื้นที่/หน้าตัดคลอง: สาธิต (Demo Sub-catchment)</div>
+      </div>
+    `;
+  }).join('');
+}
+
 export function renderSimulationOutputs(elements, simState, baselineState, tasitParams) {
   const { rainfall, basin, ahp } = simState;
   const unc = basin.uncertainty;
-  const ptById = Object.fromEntries(tasitParams.spatial_reference.verified_points.map((p) => [p.id, p]));
 
-  elements.kpiPeakQ.textContent = `${basin.totalPeakQ.toFixed(1)} m³/s`;
-  elements.kpiCapacityQ.textContent = `ความจุ ${basin.totalCapQ.toFixed(1)} [${unc.capacityBandCms[0].toFixed(1)}–${unc.capacityBandCms[1].toFixed(1)}] m³/s`;
+  if (elements.kpiPeakQ) {
+    elements.kpiPeakQ.textContent = `${basin.totalPeakQ.toFixed(1)} m³/s`;
+    elements.kpiCapacityQ.textContent = `ความจุ ${basin.totalCapQ.toFixed(1)} [${unc.capacityBandCms[0].toFixed(1)}–${unc.capacityBandCms[1].toFixed(1)}] m³/s`;
+  }
 
-  elements.kpiRunoff.textContent = `${basin.avgRunoffMm.toFixed(1)} มม.`;
-  elements.kpiRainfallTotal.textContent = `CN±5: [${unc.runoffBandMm[0].toFixed(1)}–${unc.runoffBandMm[1].toFixed(1)}] | 24ชม. ${rainfall.rain24hMm.toFixed(0)} มม.`;
+  if (elements.kpiRunoff) {
+    elements.kpiRunoff.textContent = `${basin.avgRunoffMm.toFixed(1)} มม.`;
+    elements.kpiRainfallTotal.textContent = `CN±5: [${unc.runoffBandMm[0].toFixed(1)}–${unc.runoffBandMm[1].toFixed(1)}] | 24ชม. ${rainfall.rain24hMm.toFixed(0)} มม.`;
+  }
 
-  elements.kpiVelocity.textContent = `${basin.avgVelocityMs.toFixed(2)} ม./วินาที`;
-  elements.kpiManningN.textContent = `น้ำล้นสุทธิ ${(basin.totalOverflowM3 / 1000).toFixed(1)} พัน ลบ.ม.`;
+  if (elements.kpiVelocity) {
+    elements.kpiVelocity.textContent = `${basin.avgVelocityMs.toFixed(2)} ม./วินาที`;
+    elements.kpiManningN.textContent = `น้ำล้นสุทธิ ${(basin.totalOverflowM3 / 1000).toFixed(1)} พัน ลบ.ม.`;
+  }
 
-  elements.kpiTc.textContent = `${basin.maxTcMin.toFixed(0)} นาที`;
-  elements.kpiTcHours.textContent = `(${(basin.maxTcMin / 60).toFixed(2)} ชม. | ศภช. ${rainfall.ews.name_th})`;
+  if (elements.kpiTc) {
+    elements.kpiTc.textContent = `${basin.maxTcMin.toFixed(0)} นาที`;
+    elements.kpiTcHours.textContent = `(${(basin.maxTcMin / 60).toFixed(2)} ชม. | ศภช. ${rainfall.ews.name_th})`;
+  }
 
   if (elements.ewsPill) {
     elements.ewsPill.innerHTML = `ศภช. (${rainfall.rain24hMm.toFixed(0)} มม./24ชม.): ${rainfall.ews.name_th} — อ้างอิง thaiwater.net`;
@@ -86,23 +115,7 @@ export function renderSimulationOutputs(elements, simState, baselineState, tasit
     `;
   }
 
-  elements.villageList.innerHTML = ahp.villageSummaries.map((v) => {
-    const src = ptById[v.id]?.source || '-';
-    return `
-      <div class="village-card" style="border-left: 4px solid ${v.fsiClass.color}">
-        <div class="village-card-top">
-          <span class="village-name">${v.name}</span>
-          <span class="risk-pill" style="background:${v.fsiClass.color}">${v.fsiClass.label_th} (${v.fsiScore.toFixed(2)})</span>
-        </div>
-        <div class="village-metrics">
-          <span>Qp: <strong>${v.zoneHydro.peakQpCms.toFixed(1)}</strong> / Cap: <strong>${v.zoneHydro.channel.totalCapCms.toFixed(1)}</strong> m³/s</span>
-          <span>น้ำท่า: <strong>${v.zoneHydro.scs.runoffMm.toFixed(1)} มม.</strong></span>
-          <span>ลึกจำลอง: <strong>${(v.maxDepthEstM * 100).toFixed(0)} ซม.</strong></span>
-        </div>
-        <div class="citation-line">พิกัดอ้างอิง: ${src} | โซนพื้นที่/หน้าตัดคลอง: สาธิต (Demo Sub-catchment)</div>
-      </div>
-    `;
-  }).join('');
+  renderVillageRiskCards(elements.villageList, ahp, tasitParams);
 
   renderHydrographSvg(elements.hydrographSvg, basin.hydrograph, basin.totalCapQ);
 

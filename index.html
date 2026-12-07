@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ GIS และแบบจำลองน้ำท่วม อบต.ตาสิทธิ์ อ.ปลวกแดง จ.ระยอง</title>
+  <title>ระบบ GIS และแบบจำลองน้ำท่วม อบต.ตาสิทธิ์ — ภาพรวมพื้นที่ &amp; ICS</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261207a" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261207b" />
 </head>
 <body>
   <header class="topbar">
@@ -18,207 +18,55 @@
         <button class="role-btn active" data-role="official" type="button">เจ้าหน้าที่ อบต.</button>
         <button class="role-btn" data-role="citizen" type="button">ประชาชน</button>
       </div>
-      <div id="overall-risk-badge" class="overall-badge" style="background:#64748b;">กำลังคำนวณ...</div>
+      <div id="overall-risk-badge" class="overall-badge" style="background:#64748b;">กำลังประเมิน...</div>
     </div>
   </header>
 
+  <nav class="page-nav" aria-label="เมนูหลัก 3 หน้า">
+    <a class="page-nav-link active" href="./index.html">1. ภาพรวมพื้นที่ &amp; ICS</a>
+    <a class="page-nav-link" href="./rain-flood.html">2. น้ำท่วมจากฝน 12 ชม. (ทีละ 15 นาที)</a>
+    <a class="page-nav-link" href="./msl-flood.html">3. น้ำท่วมตามระดับน้ำทะเล (ม.รทก.)</a>
+  </nav>
+
   <details id="data-status-banner" class="status-banner">
-    <summary><strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐานจริง OSM/Esri + แนวเขต DOPA 210602 (63.70 ตร.กม.) + ลำน้ำ OSM 79 รายการ + ความจุจริง RID Z.62/อ่างฯ + ความสูง Copernicus DEM (24–200 ม.รทก.) + เกณฑ์ฝน TMD/ศภช. <span class="badge-demo">คลิกดูรายละเอียดข้อจำกัดสาธิต</span></summary>
+    <summary><strong>ความโปร่งใสของข้อมูล:</strong> แผนที่ฐานจริง OSM/Esri + แนวเขต DOPA 210602 (63.70 ตร.กม.) + ลำน้ำ OSM 79 รายการ + ความจุจริง RID Z.62/อ่างฯ + ความสูง Copernicus DEM (24–200 ม.รทก.) <span class="badge-demo">คลิกดูรายละเอียดข้อจำกัดสาธิต</span></summary>
     <div class="status-banner-body">
-      ข้อมูลอ้างอิงจริง: แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 79 รายการ (OpenStreetMap Overpass API), ความยาว (L) และความลาดชัน (S) จริง 6 คลอง (OSM + Copernicus DEM GLO-90), ค่าความจุ/ระบายจริงสถานี RID Z.62 คลองใหญ่ บ้านค่าย (153.00 m³/s @ 6.85 ม.รทก.), อ่างฯ ดอกกราย (56.38 m³/s) และอ่างฯ คลองใหญ่ (9.0 m³/s) (rid.go.th, hydro-8.com, dailynews.co.th, khaosod.co.th), รายชื่อคลองจากประกาศราชการ (dwr.go.th, alro.go.th กฎกระทรวงฯ 2565, ocs.go.th, opsmoac.go.th, cdd.go.th, rayong-pao.go.th), WMO ระยอง (1991–2020) และเกณฑ์ฝน TMD/ศภช. | ส่วนหน้าตัดคลองสี่เหลี่ยมคางหมู (<strong>Demo Cross-Section</strong>), พื้นที่รับน้ำย่อย, สัมประสิทธิ์ IDF ทดลอง และแนวคลองภูไทร/คลองปลวกแดง/คลองหินลอยเป็นค่าสาธิตตามวรรณกรรม <strong>รอสำรวจ GNSS/RTK จริง</strong>
+      ข้อมูลอ้างอิงจริง: แผนที่ฐาน อบต.ตาสิทธิ์ (OSM / Esri / OpenTopoMap), แนวเขตจริง ต.ตาสิทธิ์ (GeoThai DOPA 210602, 63.70 ตร.กม.), ลำน้ำและอ่างฯ จริง 79 รายการ (OpenStreetMap Overpass API), ความยาว (L) และความลาดชัน (S) จริง 6 คลอง (OSM + Copernicus DEM GLO-90), ค่าความจุ/ระบายจริงสถานี RID Z.62 คลองใหญ่ บ้านค่าย (153.00 m³/s @ 6.85 ม.รทก.), อ่างฯ ดอกกราย (56.38 m³/s) และอ่างฯ คลองใหญ่ (9.0 m³/s) (rid.go.th, hydro-8.com, dailynews.co.th, khaosod.co.th), รายชื่อคลองจากประกาศราชการ (dwr.go.th, alro.go.th กฎกระทรวงฯ 2565) และเกณฑ์ฝน TMD/ศภช. | ส่วนหน้าตัดคลองสี่เหลี่ยมคางหมู (<strong>Demo Cross-Section</strong>) และค่าพารามิเตอร์สาธิต <strong>รอสอบเทียบภาคสนามด้วย GNSS/RTK จริง</strong>
     </div>
   </details>
 
-  <section id="ics-escalation-strip" class="ics-strip tech-only" aria-label="แดชบอร์ดบัญชาการเหตุการณ์ Worst-Signal 4 สัญญาณ"></section>
-  <section id="citizen-emergency-panel" class="citizen-emergency-panel" aria-label="มุมมองฉุกเฉินสำหรับประชาชน"></section>
+  <!-- แถบย่อ Worst-Signal Escalation & ลิงก์ตรวจเทียบข้อมูลสด -->
+  <section id="ics-escalation-strip" class="ics-strip" aria-label="สถานะระดับเหตุการณ์ ICS อบต.ตาสิทธิ์"></section>
 
-  <main id="workspace-main" class="workspace">
-    <!-- คอลัมน์ซ้าย: แบบจำลอง 5 สถานการณ์ & สมการ -->
-    <section class="panel panel-side panel-controls tech-only" aria-label="แผงควบคุมแบบจำลองคณิตศาสตร์">
-      <h2>1. แบบจำลอง 5 สถานการณ์ (ข้อ 6.1)</h2>
-      <div class="citation-line" style="margin-bottom:8px;">กรอบจำลอง 5 สถานการณ์: แม่แบบวิธีการศึกษา สจล. ปรับใช้กับ อบต.ตาสิทธิ์ (HEC-HMS → EPA SWMM → HEC-RAS 1D/2D)</div>
-
-      <div class="control-group">
-        <label for="input-scenario-mode">เลือกสถานการณ์จำลอง</label>
-        <select id="input-scenario-mode">
-          <option value="S1_baseline">S1: สถานการณ์ฐาน (Baseline)</option>
-          <option value="S2_rainfall_extremes" selected>S2: ฝนออกแบบ (Rainfall 2–100 ปี)</option>
-          <option value="S3_tailwater_high">S3: น้ำปลายทางคลองปลวกแดงสูง (Tailwater)</option>
-          <option value="S4_system_failure">S4: ระบบขัดข้อง (ท่อตัน/ปั๊มดับ)</option>
-          <option value="S5_mitigation_integrated">S5: มาตรการผสมผสาน (SuDS/แก้มลิง/แก้คอขวด)</option>
-        </select>
-        <div id="scenario-desc" class="scenario-desc"></div>
-      </div>
-
-      <div class="control-group">
-        <label>ทดสอบปริมาณฝน 5 ระดับ (TMD / ศภช. 24 ชม.)</label>
-        <div class="preset-row" style="margin-bottom:4px;">
-          <button class="preset-btn" data-rain-tier-mm="5" type="button">5 มม. (เล็กน้อย)</button>
-          <button class="preset-btn" data-rain-tier-mm="25" type="button">25 มม. (ปานกลาง)</button>
-          <button class="preset-btn" data-rain-tier-mm="65" type="button">65 มม. (หนัก)</button>
-          <button class="preset-btn" data-rain-tier-mm="120" type="button">120 มม. (หนักมาก)</button>
-          <button class="preset-btn" data-rain-tier-mm="180" type="button">180 มม. (วิกฤต)</button>
-        </div>
-        <div class="citation-line">อ้างอิงเกณฑ์ฝนรายวัน: กรมอุตุนิยมวิทยา (tmd.go.th) &amp; ศภช./สสน. (thaiwater.net)</div>
-      </div>
-
-      <div class="control-group">
-        <label for="input-rain-input-mode">โหมดกำหนดสถานการณ์ฝน</label>
-        <select id="input-rain-input-mode">
-          <option value="rate_duration" selected>ปริมาณฝน × เวลา (P = I × t)</option>
-          <option value="idf_return_period">IDF ตามรอบปีเกิดซ้ำ (Sherman Z.4/Z.15)</option>
-        </select>
-      </div>
-
-      <div id="rate-duration-controls" class="rain-rate-box">
-        <div class="control-group" style="margin-bottom:6px;">
-          <label for="input-rain-rate">ความเข้มฝน (Intensity, I) <span id="val-rain-rate">35 มม./ชม.</span></label>
-          <input id="input-rain-rate" type="range" min="5" max="120" step="5" value="35" />
-          <div class="preset-row" style="margin-top:4px;">
-            <button class="preset-btn" data-rain-rate-mmhr="10" type="button">10 มม./ชม. (เบา)</button>
-            <button class="preset-btn" data-rain-rate-mmhr="25" type="button">25 มม./ชม. (ปานกลาง)</button>
-            <button class="preset-btn active-preset" data-rain-rate-mmhr="50" type="button">50 มม./ชม. (หนัก)</button>
-            <button class="preset-btn" data-rain-rate-mmhr="80" type="button">80 มม./ชม. (วิกฤต)</button>
-          </div>
-        </div>
-        <div id="rain-equation-pill" class="eq-pill">P = 35 มม./ชม. × 3.0 ชม. = 105.0 มม.</div>
-      </div>
-
-      <div id="idf-mode-controls" style="display:none;">
-        <div class="control-group">
-          <label for="input-return-period">คาบอุบัติซ้ำฝน (Sherman IDF — สถานี Z.4/Z.15)</label>
-          <select id="input-return-period">
-            <option value="2">2 ปี (โอกาส 50%/ปี | ฝน 24 ชม. ~128 มม.)</option>
-            <option value="5">5 ปี (โอกาส 20%/ปี | ฝน 24 ชม. ~151 มม.)</option>
-            <option value="10">10 ปี (โอกาส 10%/ปี | ฝน 24 ชม. ~171 มม.)</option>
-            <option value="25" selected>25 ปี (โอกาส 4%/ปี | ฝน 24 ชม. ~201.7 มม.)</option>
-            <option value="50">50 ปี (โอกาส 2%/ปี | ฝน 24 ชม. ~228.5 มม.)</option>
-            <option value="100">100 ปี (โอกาส 1%/ปี | ฝน 24 ชม. ~258.9 มม.)</option>
-          </select>
-          <div id="aep-hint-line" class="citation-line" style="color:#0369a1;"></div>
-          <div class="citation-line">รูปสมการ IDF: กรมชลประทาน (สถานี Z.4/Z.15 อ.ปลวกแดง); สัมประสิทธิ์เป็นค่าสาธิตภาคตะวันออก | การแจกแจง Gumbel: Araveeporn (2024), KMUTNB</div>
-          <div class="inline-check tech-only">
-            <input id="input-custom-rain-toggle" type="checkbox" />
-            <label for="input-custom-rain-toggle" style="margin:0;font-weight:400;">กำหนดฝน 24 ชม. เอง (เทียบเกณฑ์ ศภช. 90 / &gt;150 มม.)</label>
-          </div>
-          <input id="input-custom-rain-24h" class="tech-only" type="number" min="10" max="400" value="95" disabled style="margin-top:4px;" />
-        </div>
-      </div>
-
-      <div class="control-group">
-        <label for="input-duration">ระยะเวลาฝนตก (Duration, t) <span id="val-duration">3.0 ชม.</span></label>
-        <input id="input-duration" type="range" min="0.5" max="24" step="0.5" value="3" />
-        <div class="preset-row" style="margin-top:4px;">
-          <button class="preset-btn" data-rain-dur-hr="1" type="button">1 ชม.</button>
-          <button class="preset-btn" data-rain-dur-hr="2" type="button">2 ชม.</button>
-          <button class="preset-btn" data-rain-dur-hr="3" type="button">3 ชม.</button>
-          <button class="preset-btn" data-rain-dur-hr="6" type="button">6 ชม.</button>
-          <button class="preset-btn" data-rain-dur-hr="12" type="button">12 ชม.</button>
-        </div>
-      </div>
-
-      <div class="control-group">
-        <label for="input-blockage">ท่อ/ตะแกรงอุดตัน <span id="val-blockage">0%</span></label>
-        <input id="input-blockage" type="range" min="0" max="75" step="5" value="0" />
-      </div>
-
-      <div class="control-group tech-only">
-        <label for="input-mannings-mult">ตัวคูณความขรุขระ Manning's n <span id="val-mannings-mult">1.00x</span></label>
-        <input id="input-mannings-mult" type="range" min="0.7" max="1.8" step="0.05" value="1.0" />
-      </div>
-
-      <div class="control-group tech-only">
-        <label for="input-tailwater">ระดับน้ำปลายทางเพิ่ม (Backwater) <span id="val-tailwater">+0.3 ม.</span></label>
-        <input id="input-tailwater" type="range" min="0" max="2.0" step="0.1" value="0.3" />
-      </div>
-
-      <div class="control-group tech-only">
-        <label for="input-amc">สภาพความชื้นดินเริ่มต้น (AMC)</label>
-        <select id="input-amc">
-          <option value="AMC_I">AMC I — ดินแห้ง</option>
-          <option value="AMC_II">AMC II — ชื้นปกติ</option>
-          <option value="AMC_III" selected>AMC III — ดินอิ่มน้ำ (ก.ย.–ต.ค.)</option>
-        </select>
-      </div>
-
-      <div class="control-group tech-only">
-        <label for="input-pump-mult">กำลังเครื่องสูบน้ำ <span id="val-pump-mult">1.0x</span></label>
-        <input id="input-pump-mult" type="range" min="0" max="3.0" step="0.5" value="1.0" />
-      </div>
-
-      <div class="control-group tech-only">
-        <label for="input-suds">มาตรการ SuDS (ลด CN) <span id="val-suds">-0 CN</span></label>
-        <input id="input-suds" type="range" min="0" max="12" step="1" value="0" />
-      </div>
-
-      <div class="control-group tech-only">
-        <label for="input-detention">แก้มลิงย่อยหน่วงน้ำ <span id="val-detention">0 พัน ลบ.ม.</span></label>
-        <input id="input-detention" type="range" min="0" max="50000" step="5000" value="0" />
-      </div>
-
-      <div id="ews-pill" class="ews-pill">ศภช.: กำลังประเมิน...</div>
-      <div id="baseline-delta-bar" class="baseline-delta-bar">เทียบฐาน S1: -</div>
-      <div id="drainage-summary-bar" class="drainage-summary-bar">สมดุลระบายน้ำ: -</div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">อัตราไหลสูงสุดรวม (Rational Qp)</div>
-          <div class="kpi-val" id="kpi-peak-q">-</div>
-          <div class="kpi-sub" id="kpi-capacity-q">-</div>
-          <div class="citation-line">Chow et al. (1988) / ทล.-โยธาฯ</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">น้ำท่าเฉลี่ย (SCS-CN)</div>
-          <div class="kpi-val" id="kpi-runoff">-</div>
-          <div class="kpi-sub" id="kpi-rainfall-total">-</div>
-          <div class="citation-line">USDA-NRCS TR-55 (1986)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">ความเร็วคลอง (Manning)</div>
-          <div class="kpi-val" id="kpi-velocity">-</div>
-          <div class="kpi-sub" id="kpi-manning-n">-</div>
-          <div class="citation-line">Chow, V. T. (1959)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">เวลาไหลถึงจุดรวมน้ำ (Kirpich Tc)</div>
-          <div class="kpi-val" id="kpi-tc">-</div>
-          <div class="kpi-sub" id="kpi-tc-hours">-</div>
-          <div class="citation-line">Kirpich / Chow et al. (1988)</div>
-        </div>
-      </div>
-
-      <div id="wmo-climate-note" class="wmo-note"></div>
-
-      <div style="margin-top:8px;">
-        <div class="kpi-label" style="margin-bottom:4px;font-weight:600;">กราฟอัตราการไหล (SCS Unit Hydrograph — USDA-NRCS)</div>
-        <svg id="hydrograph-svg" aria-label="กราฟอัตราการไหล"></svg>
-      </div>
-    </section>
-
-    <!-- คอลัมน์กลาง: แผนที่จริง อบต.ตาสิทธิ์ + Layer ความสูง m MSL (เปิดเริ่มต้น 3 ชั้น) -->
-    <section class="panel panel-map" aria-label="แผนที่ GIS จริง อบต.ตาสิทธิ์">
-      <h2>2. แผนที่ภูมิประเทศ &amp; ลำน้ำ อบต.ตาสิทธิ์ (เปิดเริ่มต้น 3 ชั้น)</h2>
-      <div class="citation-line" style="margin-bottom:6px;">แผนที่ฐาน: OSM / Esri / OpenTopoMap | แนวเขตจริง: GeoThai/boundaries (DOPA 210602) &amp; OpenGISData-Thailand (63.70 ตร.กม.) | ความสูง: Copernicus DEM GLO-90 (24–200 ม.รทก.) | AHP: Saaty (1980), Kazakis et al. (2015), Danumah et al. (2016), Vojtek &amp; Vojteková (2019)</div>
+  <!-- โครงสร้าง 2 คอลัมน์โปร่งๆ: แผนที่หลัก (ซ้าย) + บัญชาการ ICS & ลัดไปหน้าคำนวณน้ำท่วม (ขวา) -->
+  <main id="workspace-main" class="overview-workspace">
+    <section class="panel panel-map" aria-label="แผนที่ภูมิประเทศและลำน้ำ อบต.ตาสิทธิ์">
+      <h2>แผนที่ภูมิประเทศ &amp; ลำน้ำ อบต.ตาสิทธิ์ (เปิดเริ่มต้น 3 ชั้นข้อมูล)</h2>
+      <div class="citation-line" style="margin-bottom:6px;">แผนที่ฐาน: OSM / Esri / OpenTopoMap | แนวเขตจริง: GeoThai/boundaries (DOPA 210602, 63.70 ตร.กม.) | ความสูง: Copernicus DEM GLO-90 (24–200 ม.รทก.)</div>
 
       <div class="map-toolbar">
-        <div class="layer-toggles">
-          <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
-          <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 79)</label>
-          <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
-          <label><input type="checkbox" data-layer="canal_overflow_zones" /> จุดเสี่ยงคลองล้นตลิ่ง (ตามปริมาณฝน)</label>
-          <label><input type="checkbox" data-layer="dynamic_rain_flood" /> พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา)</label>
-          <label><input type="checkbox" data-layer="inundation_msl" /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
-          <label><input type="checkbox" data-layer="verified_points" /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
-          <label><input type="checkbox" data-layer="reservoir_ref" /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
-          <label><input type="checkbox" data-layer="canal_flow" /> แนวคลองสังเขป (ภูไทร/ปลวกแดง/กรำ/หินลอย) + ทล.3138/D8</label>
-          <label><input type="checkbox" data-layer="flood_risk_heatmap" /> แผนที่ FSI (AHP 5 ระดับ)</label>
-          <label><input type="checkbox" data-layer="land_use" /> LULC (สาธิต)</label>
-          <label><input type="checkbox" data-layer="twi_layer" /> ดัชนี TWI</label>
-          <label><input type="checkbox" data-layer="ics_command_posts" /> ศูนย์บัญชาการ กอปภ./จุดสำรอง</label>
-          <label><input type="checkbox" data-layer="ics_shelter_candidates" /> จุดสูงรอรับรองพักพิง (DEM 82–111 ม.)</label>
-          <label><input type="checkbox" data-layer="ics_road_crossings" /> จุดตัดถนน 5 สาย (เปิด/ปิดจราจร)</label>
-          <label><input type="checkbox" data-layer="ics_pump_sandbag_deployments" /> จุดวางกำลังสูบน้ำ–กระสอบทราย</label>
-        </div>
+        <details class="layer-drawer">
+          <summary>ปรับชั้นข้อมูลบนแผนที่ (เปิดเริ่มต้น 3 / 16 ชั้น)</summary>
+          <div class="layer-toggles">
+            <label><input type="checkbox" data-layer="boundary_tasit" checked /> แนวเขต อบต.ตาสิทธิ์ (Polyline)</label>
+            <label><input type="checkbox" data-layer="osm_waterways" checked /> แม่น้ำ คลอง และอ่างฯ จริง (OSM 79)</label>
+            <label><input type="checkbox" data-layer="dem_elevation_msl" checked /> ความสูงพื้นที่ + Contour (ม.รทก.)</label>
+            <label><input type="checkbox" data-layer="canal_overflow_zones" /> จุดเสี่ยงคลองล้นตลิ่ง (ตามปริมาณฝน)</label>
+            <label><input type="checkbox" data-layer="dynamic_rain_flood" /> พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา)</label>
+            <label><input type="checkbox" data-layer="inundation_msl" /> พื้นที่น้ำท่วมตามระดับ ม.รทก.</label>
+            <label><input type="checkbox" data-layer="verified_points" /> จุดอ้างอิงจริง (อบต./ม.1–ม.4)</label>
+            <label><input type="checkbox" data-layer="reservoir_ref" /> อ่างฯ หนองปลาไหล-ดอกกราย</label>
+            <label><input type="checkbox" data-layer="canal_flow" /> แนวคลองสังเขป (ภูไทร/ปลวกแดง/กรำ/หินลอย) + ทล.3138/D8</label>
+            <label><input type="checkbox" data-layer="flood_risk_heatmap" /> แผนที่ FSI (AHP 5 ระดับ)</label>
+            <label><input type="checkbox" data-layer="land_use" /> LULC (สาธิต)</label>
+            <label><input type="checkbox" data-layer="twi_layer" /> ดัชนี TWI</label>
+            <label><input type="checkbox" data-layer="ics_command_posts" /> ศูนย์บัญชาการ กอปภ./จุดสำรอง</label>
+            <label><input type="checkbox" data-layer="ics_shelter_candidates" /> จุดสูงรอรับรองพักพิง (DEM 82–111 ม.)</label>
+            <label><input type="checkbox" data-layer="ics_road_crossings" /> จุดตัดถนน 5 สาย (เปิด/ปิดจราจร)</label>
+            <label><input type="checkbox" data-layer="ics_pump_sandbag_deployments" /> จุดวางกำลังสูบน้ำ–กระสอบทราย</label>
+          </div>
+        </details>
+
         <div class="map-actions">
           <select id="input-basemap" title="เลือกแผนที่ฐาน">
             <option value="osm" selected>แผนที่ถนน (OSM)</option>
@@ -247,118 +95,56 @@
           <span><i class="dot" style="background:#b91c1c"></i>&gt;140</span>
           <span>|</span>
           <span><i class="dot" style="background:#7e22ce"></i>ขอบเขต ต.ตาสิทธิ์</span>
-          <span><i class="dot" style="background:#0284c7"></i>น้ำท่วม ฝน×เวลา (10ซม.–1ม.+)</span>
-          <span><i class="dot" style="background:#1d4ed8"></i>น้ำท่วม + ขอบน้ำ (m MSL)</span>
-          <span>| จุดล้นคลอง:</span>
-          <span><i class="dot" style="background:#16a34a"></i>&lt;80%</span>
-          <span><i class="dot" style="background:#f97316"></i>80–100%</span>
-          <span><i class="dot" style="background:#dc2626"></i>ล้นตลิ่ง (&gt;100%)</span>
-          <span>|</span>
-          <span>เส้นคลอง: ทึบ = OSM จริง, ประ = สังเขป</span>
+          <span><i class="dot" style="background:#1d4ed8"></i>แม่น้ำ/คลองจริง OSM</span>
         </div>
         <div id="coords-readout">EPSG:4326 | เลื่อนเมาส์บนแผนที่เพื่อดูพิกัดและความสูง (ม.รทก.)</div>
       </div>
 
       <div id="feature-inspector" class="inspector-box">
         <div class="inspector-title">ตัวตรวจดูข้อมูลเชิงพื้นที่ (Feature Inspector)</div>
-        <div class="inspector-note">คลิกบนแผนที่ อบต.ตาสิทธิ์ หรือจุดอ้างอิงจริง 9 จุด เพื่อดูความสูงจากระดับน้ำทะเลปานกลาง (m MSL), สถานะน้ำท่วม และแหล่งอ้างอิง</div>
+        <div class="inspector-note">คลิกบนแผนที่ อบต.ตาสิทธิ์ หรือจุดอ้างอิงจริง เพื่อดูความสูงจากระดับน้ำทะเลปานกลาง (m MSL), ระยะห่างลำน้ำ และแหล่งอ้างอิง</div>
       </div>
       <details id="verified-sources-details" class="sources-details"></details>
     </section>
 
-    <!-- คอลัมน์ขวา: ประเมินน้ำท่วม ม.รทก. / ความเสี่ยงหมู่บ้าน & ศูนย์จัดการ / อ้างอิง -->
-    <section class="panel panel-side" aria-label="ผลประเมินระดับน้ำทะเลปานกลาง ศูนย์บริหารจัดการ และข้อมูลโครงการ">
+    <!-- คอลัมน์ขวา: การ์ดลัด 2 หน้าคำนวณน้ำท่วม + 3 แท็บกระชับ (ICS / AHP / อ้างอิง) -->
+    <section class="panel panel-side" aria-label="ศูนย์สถานการณ์ ICS และทางลัดประเมินน้ำท่วม">
+      <div class="quick-nav-cards tech-only">
+        <a class="quick-nav-card" href="./rain-flood.html">
+          <div class="quick-nav-title">🌧️ จำลองน้ำท่วมจากกราฟฝน 12 ชม.</div>
+          <div class="quick-nav-desc">ป้อนปริมาณฝนทีละ 15 นาที (48 ช่วง) ดูน้ำท่วมรายช่วงเวลา 8 คลอง &amp; ม.1–ม.4</div>
+        </a>
+        <a class="quick-nav-card msl-card" href="./msl-flood.html">
+          <div class="quick-nav-title">🌊 ประเมินน้ำท่วม ม.รทก.</div>
+          <div class="quick-nav-desc">ปรับระดับน้ำ 40–120 ม.รทก. ดูพื้นที่ต่ำกว่าน้ำ &amp; จุดอ้างอิง ม.1–ม.4</div>
+        </a>
+      </div>
+
       <div class="panel-tabs tech-only">
-        <button class="panel-tab active" data-tab="rain-duration" type="button">จำลอง ฝน×เวลา</button>
-        <button class="panel-tab" data-tab="river-drainage" type="button">แม่น้ำ &amp; ระบายน้ำ</button>
-        <button class="panel-tab" data-tab="ics-command" type="button">บัญชาการ ICS</button>
-        <button class="panel-tab" data-tab="msl-inundation" type="button">ประเมิน ม.รทก.</button>
-        <button class="panel-tab" data-tab="risk-action" type="button">AHP &amp; จัดการ</button>
-        <button class="panel-tab" data-tab="governance" type="button">แผน &amp; อ้างอิง</button>
+        <button class="panel-tab active" data-tab="ics-command" type="button">บัญชาการ ICS</button>
+        <button class="panel-tab" data-tab="risk-action" type="button">พื้นที่เสี่ยง AHP &amp; หมู่บ้าน</button>
+        <button class="panel-tab" data-tab="governance" type="button">แหล่งอ้างอิง &amp; มาตรฐาน</button>
       </div>
 
-      <div id="tab-rain-duration">
-        <div id="rain-duration-panel"></div>
-      </div>
-
-      <div id="tab-river-drainage" style="display:none;">
-        <div id="river-drainage-panel"></div>
-      </div>
-
-      <div id="tab-ics-command" style="display:none;">
+      <div id="tab-ics-command">
         <div id="ics-command-panel"></div>
       </div>
 
-      <div id="tab-msl-inundation" style="display:none;">
-        <div id="msl-assessment-panel"></div>
-      </div>
-
       <div id="tab-risk-action" style="display:none;">
-        <div id="village-risk-list" class="village-list"></div>
+        <div id="village-risk-list" class="village-list tech-only"></div>
         <div id="action-center-content"></div>
       </div>
 
       <div id="tab-governance" style="display:none;">
         <div id="governance-panel"></div>
       </div>
+
+      <!-- มุมมองโหมดประชาชน (แสดงเมื่อคลิกสลับบทบาทเป็นประชาชน) -->
+      <div id="citizen-emergency-panel" class="citizen-emergency-panel"></div>
     </section>
   </main>
 
-  <!-- แผนที่แยกอิสระ 2 ชุดด้านล่าง: น้ำท่วมจากแบบจำลอง (ฝน × เวลา) vs ระดับน้ำทะเล (ม.รทก.) -->
-  <section class="flood-maps-split" aria-label="แผนที่แยกเปรียบเทียบพื้นที่น้ำท่วม 2 รูปแบบ">
-    <article class="panel split-map-card">
-      <div class="split-map-header">
-        <div>
-          <h2>3. แผนที่พื้นที่น้ำท่วมจากแบบจำลอง (ฝน × เวลา <code>P = I × t</code>)</h2>
-          <div class="citation-line">อ้างอิงแนวเขต GeoThai/boundaries (DOPA 210602), ลำน้ำ OpenStreetMap Overpass API, DEM Copernicus GLO-90, เกณฑ์ฝน TMD (tmd.go.th) / ศภช. (thaiwater.net), สถานี RID Z.62 (rid.go.th)</div>
-        </div>
-        <span class="badge-demo">แบบจำลอง D8 + Volume-Spread (Demo — รอสอบเทียบ)</span>
-      </div>
-      <div id="model-flood-stats-bar" class="split-stats-bar">กำลังคำนวณผลแบบจำลอง...</div>
-      <div id="map-model-flood" class="split-map-canvas"></div>
-      <div class="split-map-legend">
-        <span>ระดับลึกแบบจำลอง:</span>
-        <span><i class="dot" style="background:#38bdf8"></i>10–30 ซม.</span>
-        <span><i class="dot" style="background:#0284c7"></i>30–60 ซม.</span>
-        <span><i class="dot" style="background:#1d4ed8"></i>60–100 ซม.</span>
-        <span><i class="dot" style="background:#7e22ce"></i>&gt;100 ซม.</span>
-        <span>| เส้นประน้ำเงิน = ขอบน้ำ ≥10 ซม. | จุดส้ม/แดง = คลองเฝ้าระวัง/ล้นตลิ่ง</span>
-      </div>
-    </article>
-
-    <article class="panel split-map-card">
-      <div class="split-map-header">
-        <div>
-          <h2>4. แผนที่พื้นที่น้ำท่วมตามระดับน้ำทะเล (ม.รทก. / m MSL)</h2>
-          <div class="citation-line">ประเมินเชิงระดับภูมิประเทศ (Bathtub Flood Surface) จากความสูง Copernicus DEM GLO-90 (24–200 ม.รทก.) และจุดพิกัดอ้างอิงจริง อบต.ตาสิทธิ์ ม.1–ม.4</div>
-        </div>
-        <span class="badge-verified">DEM จริง m MSL (Copernicus)</span>
-      </div>
-      <div class="msl-control-bar">
-        <div class="msl-slider-row">
-          <label for="input-flood-msl">ประเมินระดับน้ำท่วมจากระดับน้ำทะเลปานกลาง: <strong id="val-flood-msl" style="color:#1d4ed8;">72.0 ม.รทก. (m MSL)</strong></label>
-          <input id="input-flood-msl" type="range" min="40" max="120" step="0.5" value="72" />
-        </div>
-        <div class="preset-row" style="margin:4px 0 0;">
-          <button class="preset-btn" data-msl-preset="50" type="button">50 ม. (ระดับอ่างฯ ดอกกราย)</button>
-          <button class="preset-btn" data-msl-preset="65" type="button">65 ม. (เริ่มท่วม ม.1)</button>
-          <button class="preset-btn" data-msl-preset="72" type="button">72 ม. (ท่วม ม.1 + ม.4)</button>
-          <button class="preset-btn" data-msl-preset="80" type="button">80 ม. (ถึง อบต./ทต.จอมพลฯ)</button>
-          <button class="preset-btn" data-msl-preset="88" type="button">88 ม. (ท่วม ม.1–ม.4)</button>
-        </div>
-      </div>
-      <div id="msl-flood-stats-bar" class="split-stats-bar">กำลังคำนวณพื้นที่ต่ำกว่าระดับ ม.รทก....</div>
-      <div id="map-msl-flood" class="split-map-canvas"></div>
-      <div class="split-map-legend">
-        <span><i class="dot" style="background:#0284c7"></i>พื้นที่ต่ำกว่าระดับน้ำ ม.รทก. + เส้นขอบน้ำ (Shoreline)</span>
-        <span><i class="dot" style="background:#16a34a"></i>จุดอ้างอิงพ้นน้ำ</span>
-        <span><i class="dot" style="background:#dc2626"></i>จุดอ้างอิงท่วม</span>
-        <span>| แนวเขต GeoThai DOPA 210602</span>
-      </div>
-    </article>
-  </section>
-
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="./js/main.js?v=20261207a"></script>
+  <script type="module" src="./js/main.js?v=20261207b"></script>
 </body>
 </html>
